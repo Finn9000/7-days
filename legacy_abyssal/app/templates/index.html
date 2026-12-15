@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Abyssal Chronicle</title><link rel="stylesheet" href="/static/style.css"></head>
+<body class="unified-app">
+<header><div class="brand">✦ ABYSSAL CHRONICLE<small>THE DUNGEON REMEMBERS</small></div><div class="header-right"><span id="provider" class="tag">CONNECTING</span><button id="reset" class="ghost">New expedition</button></div></header>
+<main>
+<section id="creator" class="creator card"><p class="gold">YOUR STORY BEGINS BELOW</p><h1>Descend into<br><i>the unknown.</i></h1><p class="muted">One conversation. Every choice. A living dungeon.</p>
+<div class="art-showcase"><div class="art-showcase-copy"><span class="gold">THE ILLUSTRATED ABYSS</span><b>Every tale has a face.</b><small>Anime-inspired dark fantasy adventure.</small></div><div class="art-strip"><img src="/static/art/characters/character-01.jpg"><img src="/static/art/characters/character-02.jpg"><img src="/static/art/characters/character-03.jpg"><img src="/static/art/characters/character-04.jpg"><img src="/static/art/characters/character-05.jpg"><img src="/static/art/characters/character-06.jpg"></div></div>
+<form id="create"><label>Character name<input name="name" required maxlength="32" placeholder="e.g. Finn"></label><label>Character description<textarea name="description" required rows="5" maxlength="1200" placeholder="Appearance, personality, powers, history and fighting style..."></textarea></label><button class="primary">Awaken my character →</button><p id="error" class="error"></p></form></section>
+<section id="game" class="unified-layout hidden">
+<section class="chat-panel card"><div class="chat-heading"><div><small class="gold">LIVE EXPEDITION</small><h2>Adventure Chronicle</h2><p id="scene" class="muted">The Forgotten Entrance</p></div><span id="floor" class="tag">FLOOR 1</span></div>
+<div id="feed" class="feed unified-feed"></div>
+<div id="action-cards" class="action-cards"></div>
+<form id="action-form" class="composer"><textarea id="action" rows="2" placeholder="Talk normally to someone here, or use *action words*..."></textarea><button class="primary">Send action ↑</button><small>Talk naturally in the message box. Put gameplay actions in *asterisks*, such as *look around* or *go north*.</small></form>
+</section>
+<aside class="status-rail">
+<section class="card status-card"><div class="heading"><h3>Adventurer</h3><b id="level">LV 1</b></div><div class="portrait-wrap"><img id="portrait" class="portrait hidden" alt="Character portrait"><label class="upload-label">Portrait<input id="portrait-file" type="file" accept="image/png,image/jpeg,image/webp"></label></div><h3 id="pname">Adventurer</h3><p id="class" class="muted"></p><p>HP <b id="hp"></b></p><div class="bar"><i id="hpbar"></i></div><p>MP <b id="mp"></b></p><div class="bar mana"><i id="mpbar"></i></div><p>XP <b id="xp"></b></p><div class="bar xp"><i id="xpbar"></i></div><p>Coins <b id="coins"></b></p></section>
+<section class="card"><div class="heading"><h3>Inventory</h3></div><div id="items"></div><div id="equipment-list" class="tiny muted"></div></section>
+<section class="card"><div class="heading"><h3>Current room</h3></div><p id="room-desc" class="muted tiny"></p><p id="room-hint" class="gold tiny"></p><div id="minimap" class="minimap"></div></section>
+<section class="card"><div class="heading"><h3>Active quest</h3></div><b id="quest-title"></b><p id="quest-desc" class="muted tiny"></p><small id="quest-status" class="gold"></small></section>
+<section class="card"><div class="heading"><h3>Living world</h3><span id="world-phase" class="tag">DUSK</span></div><p class="tiny muted">Day <b id="world-day">1</b> · Turn <b id="world-turn">0</b> · Threat <b id="world-threat">1/10</b></p><div id="faction-list"></div><div id="world-events" class="tiny muted"></div></section>
+<section class="card"><div class="heading"><h3>Memory archive</h3><span id="short-memory-count" class="tag">0 recent</span></div><div id="memory-list"></div><div id="relationship-list" class="tiny muted"></div></section>
+</aside></section></main><footer>ONE CHAT. EVERY ACTION. THE GAME ENGINE DECIDES THE RULES.</footer>
+<script src="/static/app.js"></script></body></html>

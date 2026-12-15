@@ -1,0 +1,11 @@
+{
+  "description": "Play a gothic anime visual novel where you explore a haunted mansion, shape your bond with Mira, uncover secrets, and pursue one of three endings.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  },
+  "title": "7 Days"
+}

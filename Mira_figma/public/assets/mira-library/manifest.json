@@ -1,0 +1,600 @@
+{
+  "character": "Mira",
+  "game": "Abyssal Chronicle",
+  "format": "PNG RGBA",
+  "sprite_count": 72,
+  "categories": {
+    "everyday": [
+      {
+        "name": "neutral",
+        "file": "sprites/everyday/mira_neutral.png",
+        "size": [
+          320,
+          320
+        ]
+      },
+      {
+        "name": "happy",
+        "file": "sprites/everyday/mira_happy.png",
+        "size": [
+          320,
+          320
+        ]
+      },
+      {
+        "name": "smiling",
+        "file": "sprites/everyday/mira_smiling.png",
+        "size": [
+          320,
+          320
+        ]
+      },
+      {
+        "name": "laughing",
+        "file": "sprites/everyday/mira_laughing.png",
+        "size": [
+          320,
+          320
+        ]
+      },
+      {
+        "name": "blushing",
+        "file": "sprites/everyday/mira_blushing.png",
+        "size": [
+          320,
+          320
+        ]
+      },
+      {
+        "name": "embarrassed",
+        "file": "sprites/everyday/mira_embarrassed.png",
+        "size": [
+          320,
+          320
+        ]
+      },
+      {
+        "name": "curious",
+        "file": "sprites/everyday/mira_curious.png",
+        "size": [
+          320,
+          320
+        ]
+      },
+      {
+        "name": "confused",
+        "file": "sprites/everyday/mira_confused.png",
+        "size": [
+          320,
+          320
+        ]
+      },
+      {
+        "name": "surprised",
+        "file": "sprites/everyday/mira_surprised.png",
+        "size": [
+          320,
+          320
+        ]
+      },
+      {
+        "name": "worried",
+        "file": "sprites/everyday/mira_worried.png",
+        "size": [
+          320,
+          320
+        ]
+      },
+      {
+        "name": "sad",
+        "file": "sprites/everyday/mira_sad.png",
+        "size": [
+          320,
+          320
+        ]
+      },
+      {
+        "name": "crying",
+        "file": "sprites/everyday/mira_crying.png",
+        "size": [
+          320,
+          320
+        ]
+      }
+    ],
+    "romantic": [
+      {
+        "name": "shy_smile",
+        "file": "sprites/romantic/mira_shy_smile.png",
+        "size": [
+          427,
+          320
+        ]
+      },
+      {
+        "name": "loving_gaze",
+        "file": "sprites/romantic/mira_loving_gaze.png",
+        "size": [
+          426,
+          320
+        ]
+      },
+      {
+        "name": "playful_wink",
+        "file": "sprites/romantic/mira_playful_wink.png",
+        "size": [
+          427,
+          320
+        ]
+      },
+      {
+        "name": "pouting",
+        "file": "sprites/romantic/mira_pouting.png",
+        "size": [
+          427,
+          320
+        ]
+      },
+      {
+        "name": "jealous",
+        "file": "sprites/romantic/mira_jealous.png",
+        "size": [
+          426,
+          320
+        ]
+      },
+      {
+        "name": "clingy",
+        "file": "sprites/romantic/mira_clingy.png",
+        "size": [
+          427,
+          320
+        ]
+      },
+      {
+        "name": "longing",
+        "file": "sprites/romantic/mira_longing.png",
+        "size": [
+          427,
+          320
+        ]
+      },
+      {
+        "name": "possessive_smile",
+        "file": "sprites/romantic/mira_possessive_smile.png",
+        "size": [
+          426,
+          320
+        ]
+      },
+      {
+        "name": "deeply_blushing",
+        "file": "sprites/romantic/mira_deeply_blushing.png",
+        "size": [
+          427,
+          320
+        ]
+      }
+    ],
+    "psychological_horror": [
+      {
+        "name": "suspicious_stare",
+        "file": "sprites/psychological_horror/mira_suspicious_stare.png",
+        "size": [
+          427,
+          320
+        ]
+      },
+      {
+        "name": "narrowed_eyes",
+        "file": "sprites/psychological_horror/mira_narrowed_eyes.png",
+        "size": [
+          426,
+          320
+        ]
+      },
+      {
+        "name": "forced_smile",
+        "file": "sprites/psychological_horror/mira_forced_smile.png",
+        "size": [
+          427,
+          320
+        ]
+      },
+      {
+        "name": "cold_expression",
+        "file": "sprites/psychological_horror/mira_cold_expression.png",
+        "size": [
+          427,
+          320
+        ]
+      },
+      {
+        "name": "angry_glare",
+        "file": "sprites/psychological_horror/mira_angry_glare.png",
+        "size": [
+          426,
+          320
+        ]
+      },
+      {
+        "name": "obsessive_smile",
+        "file": "sprites/psychological_horror/mira_obsessive_smile.png",
+        "size": [
+          427,
+          320
+        ]
+      },
+      {
+        "name": "threatening_expression",
+        "file": "sprites/psychological_horror/mira_threatening_expression.png",
+        "size": [
+          427,
+          320
+        ]
+      },
+      {
+        "name": "glowing_eyes",
+        "file": "sprites/psychological_horror/mira_glowing_eyes.png",
+        "size": [
+          426,
+          320
+        ]
+      },
+      {
+        "name": "demonic_rage",
+        "file": "sprites/psychological_horror/mira_demonic_rage.png",
+        "size": [
+          427,
+          320
+        ]
+      }
+    ],
+    "player_interactions": [
+      {
+        "name": "feeding_with_spoon",
+        "file": "sprites/player_interactions/mira_feeding_with_spoon.png",
+        "size": [
+          427,
+          320
+        ]
+      },
+      {
+        "name": "offering_food",
+        "file": "sprites/player_interactions/mira_offering_food.png",
+        "size": [
+          426,
+          320
+        ]
+      },
+      {
+        "name": "holding_hands",
+        "file": "sprites/player_interactions/mira_holding_hands.png",
+        "size": [
+          427,
+          320
+        ]
+      },
+      {
+        "name": "hugging",
+        "file": "sprites/player_interactions/mira_hugging.png",
+        "size": [
+          427,
+          320
+        ]
+      },
+      {
+        "name": "embracing_from_behind",
+        "file": "sprites/player_interactions/mira_embracing_from_behind.png",
+        "size": [
+          426,
+          320
+        ]
+      },
+      {
+        "name": "head_on_shoulder",
+        "file": "sprites/player_interactions/mira_head_on_shoulder.png",
+        "size": [
+          427,
+          320
+        ]
+      },
+      {
+        "name": "touching_cheek",
+        "file": "sprites/player_interactions/mira_touching_cheek.png",
+        "size": [
+          427,
+          320
+        ]
+      },
+      {
+        "name": "offering_tea",
+        "file": "sprites/player_interactions/mira_offering_tea.png",
+        "size": [
+          426,
+          320
+        ]
+      },
+      {
+        "name": "holding_players_arm",
+        "file": "sprites/player_interactions/mira_holding_players_arm.png",
+        "size": [
+          427,
+          320
+        ]
+      }
+    ],
+    "daily_activities": [
+      {
+        "name": "sleeping_in_bed",
+        "file": "sprites/daily_activities/mira_sleeping_in_bed.png",
+        "size": [
+          427,
+          320
+        ]
+      },
+      {
+        "name": "sleeping_on_sofa",
+        "file": "sprites/daily_activities/mira_sleeping_on_sofa.png",
+        "size": [
+          426,
+          320
+        ]
+      },
+      {
+        "name": "reading",
+        "file": "sprites/daily_activities/mira_reading.png",
+        "size": [
+          427,
+          320
+        ]
+      },
+      {
+        "name": "drinking_tea",
+        "file": "sprites/daily_activities/mira_drinking_tea.png",
+        "size": [
+          427,
+          320
+        ]
+      },
+      {
+        "name": "cooking",
+        "file": "sprites/daily_activities/mira_cooking.png",
+        "size": [
+          426,
+          320
+        ]
+      },
+      {
+        "name": "preparing_food",
+        "file": "sprites/daily_activities/mira_preparing_food.png",
+        "size": [
+          427,
+          320
+        ]
+      },
+      {
+        "name": "looking_out_window",
+        "file": "sprites/daily_activities/mira_looking_out_window.png",
+        "size": [
+          427,
+          320
+        ]
+      },
+      {
+        "name": "relaxing_on_sofa",
+        "file": "sprites/daily_activities/mira_relaxing_on_sofa.png",
+        "size": [
+          426,
+          320
+        ]
+      },
+      {
+        "name": "taking_a_nap",
+        "file": "sprites/daily_activities/mira_taking_a_nap.png",
+        "size": [
+          427,
+          320
+        ]
+      }
+    ],
+    "confrontation": [
+      {
+        "name": "discovering_player_sneaking",
+        "file": "sprites/confrontation/mira_discovering_player_sneaking.png",
+        "size": [
+          427,
+          320
+        ]
+      },
+      {
+        "name": "blocking_doorway",
+        "file": "sprites/confrontation/mira_blocking_doorway.png",
+        "size": [
+          426,
+          320
+        ]
+      },
+      {
+        "name": "questioning_player",
+        "file": "sprites/confrontation/mira_questioning_player.png",
+        "size": [
+          427,
+          320
+        ]
+      },
+      {
+        "name": "grabbing_wrist",
+        "file": "sprites/confrontation/mira_grabbing_wrist.png",
+        "size": [
+          427,
+          320
+        ]
+      },
+      {
+        "name": "pointing_accusingly",
+        "file": "sprites/confrontation/mira_pointing_accusingly.png",
+        "size": [
+          426,
+          320
+        ]
+      },
+      {
+        "name": "standing_behind_player",
+        "file": "sprites/confrontation/mira_standing_behind_player.png",
+        "size": [
+          427,
+          320
+        ]
+      },
+      {
+        "name": "angry_confrontation",
+        "file": "sprites/confrontation/mira_angry_confrontation.png",
+        "size": [
+          427,
+          320
+        ]
+      },
+      {
+        "name": "disappointed_stare",
+        "file": "sprites/confrontation/mira_disappointed_stare.png",
+        "size": [
+          426,
+          320
+        ]
+      },
+      {
+        "name": "silently_watching",
+        "file": "sprites/confrontation/mira_silently_watching.png",
+        "size": [
+          427,
+          320
+        ]
+      }
+    ],
+    "horror_endings": [
+      {
+        "name": "approaching_ominously",
+        "file": "sprites/horror_endings/mira_approaching_ominously.png",
+        "size": [
+          427,
+          320
+        ]
+      },
+      {
+        "name": "extending_hand",
+        "file": "sprites/horror_endings/mira_extending_hand.png",
+        "size": [
+          426,
+          320
+        ]
+      },
+      {
+        "name": "supernatural_transformation",
+        "file": "sprites/horror_endings/mira_supernatural_transformation.png",
+        "size": [
+          427,
+          320
+        ]
+      },
+      {
+        "name": "sinister_smile",
+        "file": "sprites/horror_endings/mira_sinister_smile.png",
+        "size": [
+          427,
+          320
+        ]
+      },
+      {
+        "name": "reaching_toward_camera",
+        "file": "sprites/horror_endings/mira_reaching_toward_camera.png",
+        "size": [
+          426,
+          320
+        ]
+      },
+      {
+        "name": "standing_over_fallen_player",
+        "file": "sprites/horror_endings/mira_standing_over_fallen_player.png",
+        "size": [
+          427,
+          320
+        ]
+      },
+      {
+        "name": "unsettling_embrace",
+        "file": "sprites/horror_endings/mira_unsettling_embrace.png",
+        "size": [
+          427,
+          320
+        ]
+      },
+      {
+        "name": "cold_after_betrayal",
+        "file": "sprites/horror_endings/mira_cold_after_betrayal.png",
+        "size": [
+          426,
+          320
+        ]
+      },
+      {
+        "name": "final_death_scene",
+        "file": "sprites/horror_endings/mira_final_death_scene.png",
+        "size": [
+          427,
+          320
+        ]
+      }
+    ],
+    "special_affection": [
+      {
+        "name": "warm_embrace",
+        "file": "sprites/special_affection/mira_warm_embrace.png",
+        "size": [
+          427,
+          480
+        ]
+      },
+      {
+        "name": "cuddling_on_sofa",
+        "file": "sprites/special_affection/mira_cuddling_on_sofa.png",
+        "size": [
+          426,
+          480
+        ]
+      },
+      {
+        "name": "head_on_players_lap",
+        "file": "sprites/special_affection/mira_head_on_players_lap.png",
+        "size": [
+          427,
+          480
+        ]
+      },
+      {
+        "name": "holding_players_face",
+        "file": "sprites/special_affection/mira_holding_players_face.png",
+        "size": [
+          427,
+          480
+        ]
+      },
+      {
+        "name": "sleeping_beside_player",
+        "file": "sprites/special_affection/mira_sleeping_beside_player.png",
+        "size": [
+          426,
+          480
+        ]
+      },
+      {
+        "name": "affectionate_back_hug",
+        "file": "sprites/special_affection/mira_affectionate_back_hug.png",
+        "size": [
+          427,
+          480
+        ]
+      }
+    ]
+  }
+}

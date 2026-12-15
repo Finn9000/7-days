@@ -1,0 +1,361 @@
+import { FormEvent, useEffect, useState } from "react";
+import SceneArt from "./SceneArt";
+import { api, existingPlayerId, playerId, type ActionResult, type GameView, type Memory, type Mood, type Stats } from "./api";
+
+type Panel = "none" | "status" | "explore" | "inventory" | "countdown" | "mind";
+
+const spriteSources: Record<Mood, string> = {
+  happy: "/assets/mira-happy.png",
+  affectionate: "/assets/mira-affectionate.png",
+  suspicious: "/assets/mira-suspicious.png",
+  sad: "/assets/mira-sad.png",
+  obsessive: "/assets/mira-obsessive.png",
+};
+
+const STAT_LABELS: Record<keyof Stats, string> = {
+  trust: "Trust", affection: "Affection", suspicion: "Suspicion", obsession: "Obsession",
+};
+
+function Icon({ name }: { name: "heart" | "eye" | "key" | "moon" | "bag" | "map" | "save" }) {
+  const paths: Record<string, React.ReactNode> = {
+    heart: <path d="M12 20S4 15.2 4 9.5A4.5 4.5 0 0 1 12 6a4.5 4.5 0 0 1 8 3.5C20 15.2 12 20 12 20Z" />,
+    eye: <><path d="M2.5 12s3.5-5 9.5-5 9.5 5 9.5 5-3.5 5-9.5 5-9.5-5-9.5-5Z" /><circle cx="12" cy="12" r="2.5" /></>,
+    key: <><circle cx="8" cy="9" r="4" /><path d="m11 12 8 8m-3-3 2-2m-5-1 2-2" /></>,
+    moon: <path d="M20 15.5A8 8 0 0 1 8.5 4 8.2 8.2 0 1 0 20 15.5Z" />,
+    bag: <><path d="M5 8h14l1 13H4L5 8Z" /><path d="M9 8V6a3 3 0 0 1 6 0v2" /></>,
+    map: <><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6Z" /><path d="M9 3v15m6-12v15" /></>,
+    save: <><path d="M4 3h14l2 2v16H4V3Z" /><path d="M8 3v6h8V3M8 21v-7h8v7" /></>,
+  };
+  return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">{paths[name]}</svg>;
+}
+
+function Mira({ mood }: { mood: Mood }) {
+  return (
+    <div className="mira-wrap" aria-label={`Mira looks ${mood}`}>
+      <div className="mira-aura" />
+      <img className="mira-sprite" src={spriteSources[mood] ?? spriteSources.happy} alt="" />
+    </div>
+  );
+}
+
+function StatBar({ label, value, tone }: { label: string; value: number; tone: string }) {
+  return (
+    <div className="stat-row">
+      <div className="stat-label"><span>{label}</span><b>{value}%</b></div>
+      <div className="stat-track"><i style={{ width: `${value}%`, background: tone }} /></div>
+    </div>
+  );
+}
+
+function moodFromStats(view: GameView): Mood {
+  const s = view.stats;
+  if (s.trust < 20 || s.obsession >= 75) return "obsessive";
+  if (s.suspicion >= 55) return "suspicious";
+  if (s.affection >= 60) return "affectionate";
+  return "happy";
+}
+
+function deltaText(deltas?: Partial<Stats>) {
+  if (!deltas) return "";
+  return (Object.keys(deltas) as (keyof Stats)[])
+    .filter((k) => deltas[k])
+    .map((k) => `${STAT_LABELS[k]} ${deltas[k]! > 0 ? "+" : ""}${deltas[k]}`)
+    .join(" · ");
+}
+
+export default function App() {
+  const [screen, setScreen] = useState<"menu" | "game">("menu");
+  const [panel, setPanel] = useState<Panel>("none");
+  const [sid, setSid] = useState<string | null>(() => localStorage.getItem("sevenDays.session"));
+  const [view, setView] = useState<GameView | null>(null);
+  const [name, setName] = useState(() => localStorage.getItem("sevenDays.name") ?? "");
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [toast, setToast] = useState("");
+  const [ai, setAi] = useState("connecting…");
+  const [hasSave, setHasSave] = useState(false);
+  const [memories, setMemories] = useState<Memory[]>([]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(""), 4500);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  useEffect(() => {
+    api.health()
+      .then((h) => setAi(h.ai.provider === "openai" ? `AI: ${h.ai.model}` : "AI: offline mock"))
+      .catch(() => setAi("backend offline"));
+    // Only ask about a save if this browser has played before; a 200 status check replaces the old 404 probe.
+    const known = existingPlayerId();
+    if (known) api.saveStatus(known).then((st) => setHasSave(st.exists && !st.ended)).catch(() => setHasSave(false));
+  }, []);
+
+  function accept(result: ActionResult) {
+    setSid(result.session_id);
+    localStorage.setItem("sevenDays.session", result.session_id);
+    setView(result.view);
+    const change = deltaText(result.deltas);
+    const msg = !result.ok && result.message ? result.message : change;
+    setToast(msg);
+  }
+
+  async function run(fn: () => Promise<ActionResult>) {
+    if (busy) return;
+    setBusy(true);
+    try { accept(await fn()); }
+    catch (e) { setToast(e instanceof Error ? e.message : "Something went wrong."); }
+    finally { setBusy(false); }
+  }
+
+  async function begin() {
+    localStorage.setItem("sevenDays.name", name);
+    await run(() => api.newGame(playerId(), name.trim() || "Guest"));
+    setPanel("none");
+    setScreen("game");
+  }
+
+  async function continueGame() {
+    await run(() => api.resume(playerId()));
+    setPanel("none");
+    setScreen("game");
+  }
+
+  async function openMind() {
+    setPanel("mind");
+    if (sid) api.memories(sid).then((m) => setMemories(m.long_term)).catch(() => setMemories([]));
+  }
+
+  async function forget(id: string) {
+    if (!sid) return;
+    const m = await api.forget(sid, id);
+    setMemories(m.long_term);
+  }
+
+  function submitText(event: FormEvent) {
+    event.preventDefault();
+    if (!text.trim() || !sid) return;
+    const said = text;
+    setText("");
+    run(() => api.talk(sid, said));
+  }
+
+  if (screen === "menu" || !view || !sid) {
+    return (
+      <main className="game-shell menu-screen">
+        <div className="menu-vignette" />
+        <div className="menu-copy">
+          <p className="eyebrow">A psychological horror visual novel</p>
+          <h1><span>7</span> Days</h1>
+          <div className="thorn-rule"><i /><b>◆</b><i /></div>
+          <p className="tagline">Seven nights to earn her heart.<br />One chance to leave with yours.</p>
+          <input className="name-input" value={name} maxLength={24} onChange={(e) => setName(e.target.value)} placeholder="Your name…" aria-label="Your name" />
+          <nav className="menu-actions">
+            <button onClick={begin} className="primary-menu" disabled={busy}>{busy ? "Waking…" : "Begin"}</button>
+            <button onClick={continueGame} disabled={!hasSave || busy}>Continue</button>
+          </nav>
+          {toast && <p className="menu-error">{toast}</p>}
+          <p className="content-note">Contains themes of psychological horror and obsession</p>
+        </div>
+        <div className="menu-mira"><Mira mood="obsessive" /></div>
+        <div className="version">v1.0 &nbsp; / &nbsp; autosave enabled &nbsp; / &nbsp; {ai}</div>
+      </main>
+    );
+  }
+
+  if (view.ending) {
+    const e = view.ending;
+    return (
+      <main className={`game-shell ending-screen ending-${e.type}`}>
+        <p className="ending-kicker">{e.type} ending</p>
+        <h2>{e.title}</h2>
+        {view.last_line?.portrait && <SceneArt className="ending-art" src={view.last_line.portrait} />}
+        <div className="ending-mark">VII</div>
+        <p>{e.text}</p>
+        <small>{e.cause}</small>
+        <button onClick={() => { setScreen("menu"); setHasSave(false); setView(null); }}>Return to title</button>
+      </main>
+    );
+  }
+
+  const v = view;
+  const line = v.last_line;
+  // Full-body sprite only when she is here and awake; asleep or elsewhere shows her activity instead.
+  const showMira = v.mira.present && v.mira.awake;
+  const sceneImage = v.mira_spoke !== false && line?.portrait ? line.portrait : v.mira.scene;
+  const mood: Mood = showMira && line && v.mira_spoke !== false ? line.mood : moodFromStats(v);
+  const night = v.clock.phase === "night";
+  const miraRoom = v.rooms.find((r) => r.mira_here && !r.current);
+  const dayLabel = v.ultimatum_active ? v.clock.day : 0;
+
+  return (
+    <main className={`game-shell game-screen room-${v.room.id.replace("_", "-")} phase-${v.clock.phase}`}>
+      <header className="topbar">
+        <div className="day-mark"><span>{v.ultimatum_active ? "DAY" : "ARRIVAL"}</span><b>{dayLabel}</b><i>/ 7</i></div>
+        <div className="location"><span>{v.room.name}</span><small><Icon name="moon" /> {v.clock.phase} · {v.clock.time}</small></div>
+        <nav>
+          <button onClick={() => setPanel(panel === "status" ? "none" : "status")} className={panel === "status" ? "active" : ""}><Icon name="heart" /><span>Bond</span></button>
+          <button onClick={() => setPanel(panel === "explore" ? "none" : "explore")} className={panel === "explore" ? "active" : ""}><Icon name="map" /><span>Explore</span></button>
+          <button onClick={() => setPanel(panel === "inventory" ? "none" : "inventory")} className={panel === "inventory" ? "active" : ""}><Icon name="bag" /><span>Items</span>{v.inventory.length > 0 && <em>{v.inventory.length}</em>}</button>
+          <button onClick={() => setPanel(panel === "countdown" ? "none" : "countdown")} className={panel === "countdown" ? "active" : ""}><Icon name="key" /><span>Days</span></button>
+          <button onClick={() => (panel === "mind" ? setPanel("none") : openMind())} className={panel === "mind" ? "active" : ""}><Icon name="eye" /><span>Her mind</span></button>
+          <button onClick={() => setToast("Progress is saved automatically after every action.")}><Icon name="save" /><span>Save</span></button>
+        </nav>
+      </header>
+
+      <section className="stage">
+        <div className="window-glow" />
+        <div className="room-label"><span>現在地</span>{v.room.name}</div>
+        {panel === "none" && showMira && <Mira mood={mood} />}
+        {panel === "none" && !showMira && (
+          <div className="mira-away">
+            <p>Mira is {v.mira.label}.</p>
+            <small>{v.mira.present ? "Right here" : v.mira.location}</small>
+          </div>
+        )}
+        {panel === "none" && sceneImage && <SceneArt key={sceneImage} className="scene-card" src={sceneImage} />}
+
+        {panel === "status" && (
+          <section className="panel status-panel">
+            <p className="panel-kicker">Relationship profile</p>
+            <h2>Mira’s Heart</h2>
+            <p className="mood-read">Current behavior: <b>{v.relationship.mood}</b> · level <b>{v.relationship.level}</b></p>
+            <StatBar label="Trust" value={v.stats.trust} tone="#e58fc0" />
+            <StatBar label="Affection" value={v.stats.affection} tone="#d44e7d" />
+            <StatBar label="Suspicion" value={v.stats.suspicion} tone="#8e5aaa" />
+            <StatBar label="Obsession" value={v.stats.obsession} tone="#a81642" />
+            <div className="threshold"><span>Devotion threshold</span><b>Trust {v.relationship.threshold}% + Affection {v.relationship.threshold}%</b></div>
+            <div className="threshold"><span>Death</span><b>Trust 0%</b></div>
+            <button className="panel-close" onClick={() => setPanel("none")}>Return</button>
+          </section>
+        )}
+
+        {panel === "explore" && (
+          <section className="panel explore-panel">
+            <div className="explore-heading">
+              <div><p className="panel-kicker">Mansion map</p><h2>Where will you go?</h2></div>
+              <span>Mira is {v.mira.label} · {v.mira.location}</span>
+            </div>
+            <div className="room-grid">
+              {v.rooms.map((r) => (
+                <button key={r.id} disabled={busy} className={r.current ? "selected" : ""}
+                  onClick={() => (r.current ? undefined : run(() => api.move(sid, r.id)))}>
+                  <span>{r.current ? "YOU ARE HERE" : r.locked ? "LOCKED" : r.searched ? "SEARCHED" : "AVAILABLE"}{r.mira_here ? " · MIRA" : ""}{r.forbidden ? " · FORBIDDEN" : ""}</span>
+                  <b>{r.name}</b>
+                  <small>{r.description}</small>
+                </button>
+              ))}
+            </div>
+            <div className="explore-footer">
+              <p>{v.room.description}</p>
+              <div className="footer-actions">
+                <button disabled={busy} onClick={() => run(() => api.search(sid))}>Search {v.room.name}</button>
+                {v.room.id === "foyer" && <button className="danger" disabled={busy} onClick={() => run(() => api.escape(sid))}>Attempt escape ({Math.round(v.escape.risk * 100)}% risk)</button>}
+              </div>
+            </div>
+          </section>
+        )}
+
+        {panel === "inventory" && (
+          <section className="panel inventory-panel">
+            <p className="panel-kicker">Personal effects</p>
+            <h2>Inventory & Clues</h2>
+            <div className="inventory-grid">
+              {v.inventory.map((item) => (
+                <article key={item.id}>
+                  <div className="item-icon">{item.kind === "key" ? "⚿" : item.kind === "tool" ? "†" : "✦"}</div>
+                  <div><b>{item.name}</b><p>{item.desc}</p></div>
+                </article>
+              ))}
+              {Array.from({ length: Math.max(0, 6 - v.inventory.length) }).map((_, i) => <article className="empty" key={i}>?</article>)}
+            </div>
+            <button className="panel-close" onClick={() => setPanel("none")}>Close inventory</button>
+          </section>
+        )}
+
+        {panel === "countdown" && (
+          <section className="panel countdown-panel">
+            <p className="panel-kicker">The ultimatum</p>
+            <div className="roman">VII</div>
+            <h2>{v.ultimatum_active ? `${v.clock.days_left} day${v.clock.days_left === 1 ? "" : "s"} remain` : "The first night"}</h2>
+            <p>{v.ultimatum_active ? "“Prove that your heart belongs here, and this mansion will become our home.”" : "Mira has not told you what she wants. Yet."}</p>
+            <div className="days">
+              {[1, 2, 3, 4, 5, 6, 7].map((d) => <div key={d} className={`day-cell ${d === dayLabel ? "current" : d < dayLabel ? "past" : ""}`}><span>Day</span>{d}</div>)}
+            </div>
+            <div className="countdown-goals"><b>Devotion Goal</b><span>Trust {v.stats.trust}/80</span><span>Affection {v.stats.affection}/80</span></div>
+            <div className="escape-read">
+              <b>Escape outlook</b>
+              <span>{v.escape.window}</span>
+              {v.escape.blockers.map((b) => <span key={b}>{b}</span>)}
+              <span>Detection risk at the gate right now: {Math.round(v.escape.risk * 100)}%</span>
+            </div>
+            <button className="panel-close" onClick={() => setPanel("none")}>Return</button>
+          </section>
+        )}
+
+        {panel === "mind" && (
+          <section className="panel mind-panel">
+            <p className="panel-kicker">What Mira knows</p>
+            <h2>Her Mind</h2>
+            <div className="mind-grid">
+              {(["witnessed", "told", "suspects"] as const).map((k) => (
+                <div key={k}>
+                  <b>{k === "witnessed" ? "Witnessed" : k === "told" ? "Was told" : "Suspects"}</b>
+                  {v.knowledge[k].length === 0 && <p className="muted">Nothing yet.</p>}
+                  {v.knowledge[k].slice().reverse().map((e) => <p key={e.fact}>{e.fact}<small> · day {e.day}</small></p>)}
+                </div>
+              ))}
+            </div>
+            <b className="mem-title">Long-term memories of you</b>
+            <div className="mem-list">
+              {memories.length === 0 && <p className="muted">She hasn't stored anything important yet. Small talk is forgotten.</p>}
+              {memories.map((m) => (
+                <p key={m.id}><span>{m.category}</span>{m.content}<button onClick={() => forget(m.id)} aria-label="Forget memory">forget</button></p>
+              ))}
+            </div>
+            <p className="muted">Anything not listed here, Mira does not know.</p>
+            <button className="panel-close" onClick={() => setPanel("none")}>Return</button>
+          </section>
+        )}
+      </section>
+
+      {panel === "none" && (
+        <section className="dialogue-area">
+          <div className="quick-stats">
+            <span><i style={{ width: `${v.stats.trust}%` }} />Trust <b>{v.stats.trust}</b></span>
+            <span><i style={{ width: `${v.stats.affection}%` }} />Affection <b>{v.stats.affection}</b></span>
+            <span><i style={{ width: `${v.stats.suspicion}%`, background: "#8e5aaa" }} />Suspicion <b>{v.stats.suspicion}</b></span>
+            <button onClick={() => setPanel("status")}>View all</button>
+          </div>
+          <div className="nameplate"><small>{v.mira_spoke !== false ? "宿命の少女" : "語り"}</small><b>{v.mira_spoke !== false ? "MIRA" : "NARRATOR"}</b></div>
+          <div className="dialogue-box">
+            {v.narration && <p className="narration">{v.narration}</p>}
+            {v.mira_spoke !== false && line && <p>“{line.text}”</p>}
+            {busy && <p className="thinking">Mira is thinking…</p>}
+          </div>
+          <div className="choices">
+            {v.choices.map((c, i) => (
+              <button key={c.id} disabled={busy} onClick={() => run(() => api.choice(sid, c.id))}><span>{String(i + 1).padStart(2, "0")}</span>{c.text}</button>
+            ))}
+            {!v.awaiting_final && (
+              <div className="action-row">
+                {miraRoom && <button disabled={busy} onClick={() => run(() => api.move(sid, miraRoom.id))}>Go to Mira ({miraRoom.name})</button>}
+                <button disabled={busy} onClick={() => run(() => api.search(sid))}>Search room</button>
+                <button disabled={busy} onClick={() => setPanel("explore")}>Explore</button>
+                {v.room.id === "foyer" && <button className="danger" disabled={busy} onClick={() => run(() => api.escape(sid))}>Escape</button>}
+                <button disabled={busy} onClick={() => run(() => api.wait(sid))}>{night ? "Sleep" : "Pass time"}</button>
+              </div>
+            )}
+          </div>
+          <form className="free-text" onSubmit={submitText}>
+            <input value={text} maxLength={400} disabled={!v.mira.can_talk || busy} onChange={(e) => setText(e.target.value)}
+              placeholder={v.mira.can_talk ? "Say something in your own words…" : `Mira can't hear you. She is ${v.mira.label}.`} />
+            <button type="submit" disabled={!v.mira.can_talk || busy}>Speak</button>
+          </form>
+        </section>
+      )}
+
+      {toast && <button className="toast" onClick={() => setToast("")}>{toast}<span>Dismiss</span></button>}
+    </main>
+  );
+}

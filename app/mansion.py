@@ -1,0 +1,557 @@
+"""The 7 Days mansion engine: time, rooms, items, Mira's schedule, escapes and endings.
+
+Everything here is deterministic Python. No model output can change this state;
+the dialogue layer only receives the results to react to.
+"""
+import random
+
+from . import knowledge as K
+from . import relationship as R
+from .sprites import SCENES
+
+PHASES = ["morning", "afternoon", "evening", "night"]
+PHASE_START_HOUR = {"morning": 8, "afternoon": 13, "evening": 18, "night": 22}
+TICKS_PER_PHASE = 3
+LAST_DAY = 7
+
+ROOMS = {
+    "bedroom": {"name": "Bedroom", "lock": None, "forbidden": False,
+                "description": "Your room. The window is sealed shut, but the old desk has a loose false bottom."},
+    "living_room": {"name": "Living Room", "lock": None, "forbidden": False,
+                    "description": "A cold fireplace, velvet chairs, and portraits whose eyes follow you."},
+    "kitchen": {"name": "Kitchen", "lock": None, "forbidden": False,
+                "description": "Copper pans gleam above a table set for two. Something simmers unattended."},
+    "hallway": {"name": "Hallway", "lock": None, "forbidden": False,
+                "description": "The corridor seems longer at night. A draft slips from behind the wallpaper."},
+    "storage_room": {"name": "Storage Room", "lock": "silver_key", "forbidden": True,
+                     "description": "Dust-covered trunks and broken dolls conceal a narrow servants' passage."},
+    "basement": {"name": "Basement", "lock": "iron_key", "forbidden": True,
+                 "description": "Stone steps descend beneath the house. A crimson seal pulses on the far wall."},
+    "foyer": {"name": "Front Gate", "lock": None, "forbidden": False,
+              "description": "The iron gate stands at the end of the foyer, wrapped in a heavy chain."},
+}
+ROOM_ORDER = list(ROOMS)
+MIRA_ONLY_PLACES = {"mira_chamber": "her chamber", "bath": "the upstairs bath", "garden": "the moon garden"}
+
+ITEMS = {
+    "pressed_rose": {"name": "Pressed Rose", "kind": "clue",
+                     "desc": "Tucked in the desk, a note from a previous guest: 'She sleeps deepest after tea.'"},
+    "family_portrait": {"name": "Family Portrait", "kind": "clue",
+                        "desc": "Mira beside a pale young man. The brass plate is scratched out. Day VII is circled on the back."},
+    "iron_key": {"name": "Iron Key", "kind": "key", "desc": "Hidden behind the portrait frame. Cold, heavy, old."},
+    "silver_key": {"name": "Silver Key", "kind": "key", "desc": "A small silver key from a kitchen drawer. It smells of cinnamon."},
+    "scratched_map": {"name": "Scratched Map", "kind": "clue",
+                      "desc": "A floor plan scratched into the wallpaper's backing: a servants' passage leads from storage to the gate."},
+    "bolt_cutters": {"name": "Bolt Cutters", "kind": "tool", "desc": "Rusty but strong enough to cut the gate chain."},
+    "ritual_diary": {"name": "Ritual Diary", "kind": "clue",
+                     "desc": "Mira's diary. 'On the seventh midnight I will know if they love me. If not, they stay forever, one way or another.'"},
+}
+ROOM_ITEMS = {
+    "bedroom": ["pressed_rose"],
+    "living_room": ["family_portrait", "iron_key"],
+    "kitchen": ["silver_key"],
+    "hallway": ["scratched_map"],
+    "storage_room": ["bolt_cutters"],
+    "basement": ["ritual_diary"],
+    "foyer": [],
+}
+
+ENDINGS = {
+    "escape": ("THE OPEN GATE", "Dawn breaks beyond the iron fence. Behind you, the mansion sighs your name.",
+               "You escaped. But some promises follow."),
+    "escape_blessing": ("THE OPEN GATE", "Mira unlocks the gate herself, tears on her lashes. 'Come back. Please.'",
+                        "She loved you enough to let you go."),
+    "devotion": ("FOREVER, TOGETHER", "Mira's hand is warm in yours. The house opens every door, except the one outside.",
+                 "Trust and Affection endured."),
+    "failure_trust": ("SHATTERED TRUST", "The sweetness drains from her face. The candles go out, one by one.",
+                      "Mira's trust reached zero."),
+    "failure_judgment": ("SEVENTH MIDNIGHT", "The clocks stop. Mira smiles as every lock turns at once.",
+                         "You did not earn her heart in time."),
+    "failure_obsession": ("NEVER LEAVE", "'You were going to leave me?' Her eyes spiral. The gate never opens again.",
+                          "Her obsession could not let you go."),
+}
+
+# Structured dialogue choices: id -> (text, event, condition)
+def _has(state, item):
+    return item in state["inventory"]
+
+
+CHOICES = [
+    ("where_am_i", "\"Where am I? What is this place?\"", "curious", lambda s, a: s["clock"]["day"] == 0),
+    ("thank_her", "\"Thank you for taking care of me.\"", "kind", lambda s, a: True),
+    ("let_me_go", "\"Please... let me go home.\"", "ask_about_leaving", lambda s, a: not s["ultimatum_active"]),
+    ("help_cook", "Offer to help her cook.", "help_cook", lambda s, a: a["id"] == "cooking"),
+    ("share_tea", "Accept a cup of tea and sit with her.", "share_tea", lambda s, a: a["id"] == "tea"),
+    ("keep_company", "Sit beside her and keep her company.", "keep_company", lambda s, a: a["id"] in ("reading", "window")),
+    ("compliment", "\"You look lovely today, Mira.\"", "affectionate", lambda s, a: True),
+    ("ask_portrait", "\"Who is the man in the portrait?\"", "curious", lambda s, a: _has(s, "family_portrait")),
+    ("apologize", "\"I'm sorry I worried you.\"", "apology",
+     lambda s, a: s["rel"]["suspicion"] >= 40 or bool(K.witnessed_today(s, "caught"))),
+    ("seven_days", "\"What happens after seven days?\"", "ask_about_leaving", lambda s, a: s["ultimatum_active"]),
+    ("promise_stay", "\"I'll stay with you, Mira.\"", "promise_stay",
+     lambda s, a: s["ultimatum_active"] and s["clock"]["day"] >= 2),
+    ("never_agreed", "\"I never agreed to stay.\"", "refuse_stay", lambda s, a: s["ultimatum_active"]),
+]
+CHOICE_INDEX = {c[0]: c for c in CHOICES}
+FINAL_CHOICES = [("stay_forever", "Take her hand. Stay with Mira forever."),
+                 ("ask_leave", "Ask her to open the gate and let you go.")]
+
+
+# --------------------------------------------------------------------------- state
+def new_game(player_name="Guest", seed=None):
+    seed = seed if seed is not None else random.randrange(1, 10**9)
+    state = {
+        "version": 1, "seed": seed, "player_name": (player_name or "Guest").strip()[:24] or "Guest",
+        "clock": {"day": 0, "phase": "evening", "tick": 0, "total_ticks": 0},
+        "ultimatum_active": False,
+        "room": "bedroom",
+        "rel": R.new_relationship(),
+        "inventory": [],
+        "room_items": {r: list(items) for r, items in ROOM_ITEMS.items()},
+        "disturbed": [],
+        "flags": {"tea_day": None, "watch_day": None, "talks": 0, "escape_attempts": 0, "used_choices": []},
+        "recent_events": [],
+        "knowledge": {},
+        "log": [],
+        "history": [],
+        "ending": None,
+        "awaiting_final": False,
+        "offered_choices": [],
+        "last_line": None,
+        "narration": "You wake in a canopy bed you don't recognise. Someone is humming in the doorway.",
+    }
+    K.ledger(state)
+    K.add(state, "witnessed", "You found the player collapsed in the woods and carried them home.", "arrival")
+    return state
+
+
+def log(state, text):
+    state["log"].append({"day": state["clock"]["day"], "phase": state["clock"]["phase"], "text": text})
+    state["log"] = state["log"][-60:]
+    return text
+
+
+def apply(state, event):
+    """Apply a validated relationship event, then check the trust-death rule."""
+    applied = R.apply_event(state["rel"], event, state["recent_events"])
+    state["recent_events"] = (state["recent_events"] + [event])[-8:]
+    if state["rel"]["trust"] <= 0 and not state["ending"]:
+        end(state, "failure_trust")
+    return applied
+
+
+def end(state, key):
+    title, text, cause = ENDINGS[key]
+    kind = key.split("_")[0]
+    state["ending"] = {"type": kind, "key": key, "title": title, "text": text, "cause": cause}
+    state["awaiting_final"] = False
+    log(state, f"Ending reached: {title}.")
+
+
+def time_label(state):
+    c = state["clock"]
+    minutes = PHASE_START_HOUR[c["phase"]] * 60 + c["tick"] * 80
+    h, m = (minutes // 60) % 24, minutes % 60
+    return f"{(h % 12) or 12:02d}:{m:02d} {'AM' if h < 12 else 'PM'}"
+
+
+# --------------------------------------------------------------------------- Mira's schedule
+def activity(state):
+    """Where Mira is and how attentive she is. Higher trust/affection = more opportunities."""
+    c, rel = state["clock"], state["rel"]
+    t, a, s = rel["trust"], rel["affection"], rel["suspicion"]
+    ph = c["phase"]
+
+    def act(id_, label, room, attention, asleep=False, away=False):
+        return {"id": id_, "label": label, "room": room, "attention": attention, "asleep": asleep, "away": away}
+
+    if state.get("awaiting_final"):
+        return act("judgment", "waiting for your answer", "with_player", 1.0)
+    if c["day"] == 0:
+        return act("following", "showing you around the mansion", "with_player", 1.0)
+    if state["flags"].get("watch_day") == c["day"]:
+        return act("watching", "watching your every move", "with_player", 0.97)
+    if s >= 70 and ph != "night":
+        return act("following", "following you from room to room", "with_player", 0.9)
+    if ph == "morning":
+        return act("cooking", "cooking breakfast", "kitchen", 0.5)
+    if ph == "afternoon":
+        if t >= 65 and a >= 50:
+            return act("napping", "napping on the living-room sofa", "living_room", 0.15, asleep=True)
+        if s >= 55:
+            return act("following", "keeping you close", "with_player", 0.85)
+        return act("reading", "reading in the living room", "living_room", 0.45)
+    if ph == "evening":
+        if t >= 75:
+            return act("bathing", "taking a long bath upstairs", "bath", 0.1, away=True)
+        if a >= 55:
+            return act("window", "gazing out of the hallway window", "hallway", 0.55)
+        return act("tea", "having tea in the living room", "living_room", 0.5)
+    # night
+    if t >= 50 and s < 60:
+        # She sleeps lightly while she still half-distrusts you; deeper as Trust grows, deepest after tea.
+        deep = state["flags"].get("tea_day") == c["day"]
+        attention = max(0.05, 0.40 - (t - 50) / 100)
+        if deep:
+            attention = max(0.03, attention * 0.4)
+        return act("sleeping", "sleeping deeply in her chamber" if deep else "asleep in her chamber",
+                   "mira_chamber", round(attention, 2), asleep=True)
+    return act("vigil", "keeping a silent vigil in the hallway", "hallway", 0.85)
+
+
+def mira_room(state):
+    a = activity(state)
+    return state["room"] if a["room"] == "with_player" else a["room"]
+
+
+def mira_present(state):
+    return mira_room(state) == state["room"]
+
+
+def mira_can_see(state):
+    a = activity(state)
+    return mira_present(state) and not a["asleep"]
+
+
+# --------------------------------------------------------------------------- time
+def advance(state, ticks=1):
+    """Spend time. Returns narration events produced by phase changes."""
+    events = []
+    for _ in range(ticks):
+        if state["ending"] or state["awaiting_final"]:
+            break
+        c = state["clock"]
+        c["tick"] += 1
+        c["total_ticks"] += 1
+        if c["tick"] >= TICKS_PER_PHASE:
+            events += _next_phase(state)
+    return events
+
+
+def _next_phase(state):
+    c = state["clock"]
+    events = []
+    c["tick"] = 0
+    state["flags"]["used_choices"] = []
+    if c["day"] == 0:
+        # The major story event: the first dinner, where Mira announces the ultimatum.
+        c["day"], c["phase"] = 1, "morning"
+        state["ultimatum_active"] = True
+        state["pending_mira_event"] = "ultimatum"
+        events.append(log(state, "At your first dinner together, Mira sets down her fork and smiles. Seven days. She has given you seven days."))
+        K.add(state, "witnessed", "You announced the seven-day ultimatum to the player at dinner.", "ultimatum")
+        return events
+    i = PHASES.index(c["phase"])
+    if i == len(PHASES) - 1:
+        apply(state, "night_passes")
+        if c["day"] >= LAST_DAY:
+            return events + judgment(state)
+        c["day"] += 1
+        c["phase"] = "morning"
+        events.append(log(state, f"Day {c['day']} begins. {LAST_DAY - c['day'] + 1} day(s) remain."))
+    else:
+        c["phase"] = PHASES[i + 1]
+        events.append(log(state, f"It is now {c['phase']}. Mira is {activity(state)['label']}."))
+    events += _check_tampering(state)
+    return events
+
+
+def _check_tampering(state):
+    """When Mira enters a room the player searched in secret, she suspects; she did not see it."""
+    room = activity(state)["room"]
+    if room in state["disturbed"] and not activity(state)["asleep"]:
+        state["disturbed"].remove(room)
+        K.add(state, "suspects", f"Someone has been rummaging in the {ROOMS[room]['name'].lower()}.", f"tamper:{room}")
+        apply(state, "tampering_suspected")
+        return [log(state, f"Mira pauses in the {ROOMS[room]['name'].lower()}, frowning at something out of place.")]
+    return []
+
+
+def judgment(state):
+    events = [log(state, "The seventh midnight arrives. Every clock in the mansion stops.")]
+    if R.devotion_met(state["rel"]):
+        state["awaiting_final"] = True
+        state["pending_mira_event"] = "judgment_pass"
+        events.append(log(state, "Mira takes your hands. 'You passed, darling. Now... will you stay?'"))
+    else:
+        end(state, "failure_judgment")
+    return events
+
+
+# --------------------------------------------------------------------------- actions
+def _result(ok, message, mira_event=None, mira_context=None, events=None, deltas=None, scene=None):
+    return {"ok": ok, "message": message, "mira_event": mira_event, "mira_context": mira_context,
+            "events": events or [], "deltas": deltas or {}, "scene": scene}
+
+
+def _guard(state):
+    if state["ending"]:
+        return _result(False, "The story has ended. Start a new game.")
+    if state["awaiting_final"]:
+        return _result(False, "Mira is waiting for your answer.")
+    return None
+
+
+def is_locked(state, room_id):
+    lock = ROOMS[room_id]["lock"]
+    return bool(lock) and lock not in state["inventory"]
+
+
+def move(state, room_id):
+    blocked = _guard(state)
+    if blocked:
+        return blocked
+    if room_id not in ROOMS:
+        return _result(False, "There is no such room.")
+    if room_id == state["room"]:
+        return _result(False, f"You are already in the {ROOMS[room_id]['name']}.")
+    if is_locked(state, room_id):
+        need = ITEMS[ROOMS[room_id]["lock"]]["name"]
+        return _result(False, f"The {ROOMS[room_id]['name']} is locked. Perhaps a {need.lower()} would fit.")
+    following = activity(state)["room"] == "with_player"
+    if ROOMS[room_id]["forbidden"] and following:
+        K.add(state, "witnessed", f"The player tried to enter the {ROOMS[room_id]['name'].lower()} on day {state['clock']['day']}.",
+              f"caught:forbidden:{room_id}")
+        deltas = apply(state, "forbidden_room_witnessed")
+        msg = log(state, f"Mira steps in front of the {ROOMS[room_id]['name'].lower()} door before you can open it.")
+        return _result(False, msg, "forbidden_blocked", f"The player tried to enter the forbidden {ROOMS[room_id]['name']} right in front of you. You blocked the door.",
+                       deltas=deltas, scene="blocking")
+    state["room"] = room_id
+    msg = log(state, f"You walk to the {ROOMS[room_id]['name']}.")
+    if mira_present(state) and not following:
+        a = activity(state)
+        msg += f" Mira is here, {a['label']}."
+        if ROOMS[room_id]["forbidden"] and not a["asleep"]:
+            K.add(state, "witnessed", f"The player entered the {ROOMS[room_id]['name'].lower()}.", f"caught:forbidden:{room_id}")
+            deltas = apply(state, "forbidden_room_witnessed")
+            return _result(True, msg, "forbidden_entered", f"The player walked into the forbidden {ROOMS[room_id]['name']} while you were there.", deltas=deltas)
+    return _result(True, msg)
+
+
+def search(state):
+    blocked = _guard(state)
+    if blocked:
+        return blocked
+    room = state["room"]
+    name = ROOMS[room]["name"]
+    if mira_can_see(state):
+        forbidden = ROOMS[room]["forbidden"]
+        K.add(state, "witnessed", f"You caught the player searching the {name.lower()} on day {state['clock']['day']}.",
+              f"caught:search:{room}")
+        deltas = apply(state, "forbidden_room_witnessed" if forbidden else "search_witnessed")
+        events = advance(state, 1)
+        msg = log(state, f"You start rummaging through the {name.lower()}, but Mira is watching. \"Looking for something, darling?\"")
+        return _result(False, msg, "caught_searching", f"You just caught the player rummaging through the {name} in front of you.",
+                       events=events, deltas=deltas, scene="caught")
+    items = state["room_items"][room]
+    if not items:
+        events = advance(state, 1)
+        return _result(True, log(state, f"You search the {name.lower()} carefully, but find nothing new."), events=events)
+    item = items.pop(0)
+    state["inventory"].append(item)
+    if room not in state["disturbed"]:
+        state["disturbed"].append(room)
+    events = advance(state, 2)  # a thorough search takes time: about one find per phase
+    msg = log(state, f"You found the {ITEMS[item]['name']}. {ITEMS[item]['desc']}")
+    return _result(True, msg, events=events)
+
+
+def wait(state):
+    """End the current phase. At night this means going to sleep."""
+    blocked = _guard(state)
+    if blocked:
+        return blocked
+    night = state["clock"]["phase"] == "night"
+    remaining = TICKS_PER_PHASE - state["clock"]["tick"]
+    if night:
+        state["room"] = "bedroom"
+    msg = log(state, "You return to your bed and let sleep take you." if night else "You let the hours slip by.")
+    events = advance(state, remaining)
+    return _result(True, msg, events=events)
+
+
+ESCAPE_AWAKE_PENALTY = 0.25   # cutting a chain is loud: an awake Mira nearby almost always hears it
+ESCAPE_MIN_RISK, ESCAPE_MAX_RISK = 0.08, 0.97
+
+
+def escape_outlook(state):
+    """Escape needs preparation (cutters + hidden route) and a window where Mira sleeps or is away."""
+    a = activity(state)
+    blockers = []
+    if "bolt_cutters" not in state["inventory"]:
+        blockers.append("The gate is chained. You need something to cut it.")
+    if "scratched_map" not in state["inventory"]:
+        blockers.append("You don't know a hidden route to the gate. Find a map of the house first.")
+    risk = a["attention"] + state["rel"]["suspicion"] / 200
+    if not (a["asleep"] or a["away"]):
+        risk += ESCAPE_AWAKE_PENALTY
+    if "scratched_map" in state["inventory"]:
+        risk -= 0.10
+    if "ritual_diary" in state["inventory"]:
+        risk -= 0.10
+    risk = max(ESCAPE_MIN_RISK, min(ESCAPE_MAX_RISK, risk))
+    if a["asleep"] or a["away"]:
+        window = f"Mira is {a['label']}. This could be your chance."
+    else:
+        window = f"Mira is {a['label']}. She would likely notice."
+    return {"possible": not blockers and not state["ending"] and not state["awaiting_final"],
+            "risk": round(risk, 2), "blockers": blockers, "window": window,
+            "opportunity": (a["asleep"] or a["away"]) and not blockers}
+
+
+def attempt_escape(state, roll=None):
+    blocked = _guard(state)
+    if blocked:
+        return blocked
+    if state["room"] != "foyer":
+        return _result(False, "You need to be at the front gate to escape.")
+    outlook = escape_outlook(state)
+    if outlook["blockers"]:
+        events = advance(state, 1)
+        msg = ("You pull at the chain until your hands ache. It does not give."
+               if "bolt_cutters" not in state["inventory"] else
+               "You creep toward the gate, but the main hall is too exposed. You need a hidden route.")
+        return _result(False, log(state, msg), events=events)
+    state["flags"]["escape_attempts"] += 1
+    if roll is None:
+        rng = random.Random(f"{state['seed']}-{state['clock']['total_ticks']}-{state['flags']['escape_attempts']}")
+        roll = rng.random()
+    if roll >= outlook["risk"]:
+        log(state, "The chain falls away. You slip through the gate into the cold dawn air.")
+        end(state, "escape")
+        return _result(True, "The chain snaps. You run, and the gate swings shut behind you.", events=[])
+    # Caught: Mira witnessed it, so she knows for certain.
+    day = state["clock"]["day"]
+    K.add(state, "witnessed", f"You caught the player trying to escape through the front gate on day {day}.", "caught:escape")
+    deltas = apply(state, "escape_caught")
+    state["inventory"].remove("bolt_cutters")
+    state["room_items"]["basement"].append("bolt_cutters")
+    state["flags"]["watch_day"] = day
+    state["room"] = "bedroom"
+    msg = log(state, "A hand closes around your wrist. Mira takes the bolt cutters and drags you back to your bedroom. "
+                     "Later you hear her heels on the basement stairs, and a heavy lock turning below.")
+    return _result(False, msg, "caught_escaping", "You caught the player at the front gate with bolt cutters, trying to escape you. You took the cutters and dragged them back to their bedroom.",
+                   deltas=deltas, scene="grab")
+
+
+def available_choices(state):
+    if state["ending"]:
+        return []
+    if state["awaiting_final"]:
+        return [{"id": cid, "text": text} for cid, text in FINAL_CHOICES]
+    if not mira_can_see(state):
+        return []
+    a = activity(state)
+    used = set(state["flags"].get("used_choices", []))
+    picked = [c for c in CHOICES if c[0] not in used and c[3](state, a)]
+    # Activity-specific options first, then the rest in listed order, max 4.
+    special = [c for c in picked if c[2] in ("help_cook", "share_tea", "keep_company")]
+    rest = [c for c in picked if c not in special]
+    chosen = (special + rest)[:4]
+    if len(chosen) == 4 and not any(c[2] in ("ask_about_leaving", "refuse_stay") for c in chosen):
+        risky = next((c for c in rest if c[2] in ("ask_about_leaving", "refuse_stay")), None)
+        if risky:
+            generic = [i for i, c in enumerate(chosen) if c[0] in ("thank_her", "compliment")]
+            chosen[generic[0] if generic else -1] = risky
+    return [{"id": c[0], "text": c[1]} for c in chosen]
+
+
+def choose(state, choice_id):
+    if state["awaiting_final"]:
+        return final_decision(state, choice_id)
+    blocked = _guard(state)
+    if blocked:
+        return blocked
+    offered = {c["id"] for c in available_choices(state)}
+    if choice_id not in offered:
+        return _result(False, "That choice isn't available right now.")
+    cid, text, event, _ = CHOICE_INDEX[choice_id]
+    deltas = apply(state, event)
+    state["flags"]["used_choices"].append(cid)
+    scene = None
+    if event == "share_tea":
+        state["flags"]["tea_day"] = state["clock"]["day"]
+        scene = "tea_offer"
+    elif event == "help_cook":
+        scene = "cook_together"
+    elif event == "keep_company":
+        scene = "company"
+    context = {"ask_portrait": "The player found the family portrait and is asking about the man in it."}.get(cid)
+    events = advance(state, 1)
+    return {**_result(True, text, "choice", context, events=events, deltas=deltas, scene=scene),
+            "event": event, "player_text": text}
+
+
+def talk_context(state, denial):
+    """(forced_intent, context) for a free-text line, based only on what Mira knows."""
+    if denial and K.witnessed_today(state, "caught"):
+        return "lie_detected", "The player is denying something you saw with your own eyes today. You know they are lying."
+    if denial and K.ledger(state)["suspects"]:
+        return None, "The player denies wrongdoing. You only suspect them; you did not see it. Probe, don't accuse."
+    return None, None
+
+
+def apply_talk(state, intent, player_text, denial=False):
+    """Apply the validated intent of a free-text line. Lies about witnessed acts are caught."""
+    blocked = _guard(state)
+    if blocked:
+        return blocked
+    if intent not in R.INTENT_EVENTS:
+        intent = "neutral"
+    forced, context = talk_context(state, denial)
+    intent = forced or intent
+    deltas = apply(state, intent)
+    state["flags"]["talks"] += 1
+    events = advance(state, 1) if state["flags"]["talks"] % 2 == 0 else []
+    return {**_result(True, "", "talk", context, events=events, deltas=deltas), "event": intent}
+
+
+def final_decision(state, decision):
+    if not state["awaiting_final"]:
+        return _result(False, "There is nothing to decide yet.")
+    if decision == "stay_forever":
+        end(state, "devotion")
+        return _result(True, "You take her hand. The gate stays closed, and you no longer mind.", "ending")
+    if decision == "ask_leave":
+        end(state, "failure_obsession" if state["rel"]["obsession"] >= 70 else "escape_blessing")
+        return _result(True, "You ask her to let you go.", "ending")
+    return _result(False, "Choose to stay or to leave.")
+
+
+# --------------------------------------------------------------------------- view for the frontend
+def room_view(state, room_id):
+    r = ROOMS[room_id]
+    return {"id": room_id, "name": r["name"], "description": r["description"], "locked": is_locked(state, room_id),
+            "forbidden": r["forbidden"], "searched": not state["room_items"][room_id],
+            "mira_here": mira_room(state) == room_id, "current": state["room"] == room_id}
+
+
+def view(state):
+    a = activity(state)
+    c = state["clock"]
+    mroom = mira_room(state)
+    where = ROOMS[mroom]["name"] if mroom in ROOMS else MIRA_ONLY_PLACES.get(mroom, "somewhere in the house")
+    return {
+        "player_name": state["player_name"],
+        "clock": {"day": c["day"], "phase": c["phase"], "time": time_label(state), "last_day": LAST_DAY,
+                  "days_left": max(0, LAST_DAY - c["day"] + 1) if state["ultimatum_active"] else None},
+        "ultimatum_active": state["ultimatum_active"],
+        "room": room_view(state, state["room"]),
+        "rooms": [room_view(state, r) for r in ROOM_ORDER],
+        "stats": dict(state["rel"]),
+        "relationship": {"level": R.level(state["rel"]), "mood": R.mood_label(state["rel"]),
+                         "devotion_met": R.devotion_met(state["rel"]), "threshold": R.DEVOTION_THRESHOLD},
+        "mira": {"activity": a["id"], "label": a["label"], "location": where, "present": mira_present(state),
+                 "awake": not a["asleep"], "can_talk": mira_can_see(state), "scene": SCENES.get(a["id"])},
+        "inventory": [{"id": i, **ITEMS[i]} for i in state["inventory"]],
+        "choices": available_choices(state),
+        "escape": escape_outlook(state),
+        "knowledge": K.ledger(state),
+        "narration": state.get("narration"),
+        "last_line": state.get("last_line"),
+        "log": state["log"][-8:],
+        "ending": state["ending"],
+        "awaiting_final": state["awaiting_final"],
+        # True when Mira's line belongs to the latest action (or is the scripted opening).
+        "mira_spoke": (state.get("last_line") or {}).get("action", 0) == state.get("action", 0),
+    }
