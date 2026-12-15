@@ -8,7 +8,7 @@ export type RoomView = {
   searched: boolean; mira_here: boolean; current: boolean;
 };
 export type Line = {
-  speaker: string; text: string; expression: string; mood: Mood; portrait?: string | null; source: string;
+  speaker: string; text: string; expression: string; mood: Mood; portrait?: string | null; source: string; initiated?: boolean;
 };
 export type KnowledgeEntry = { fact: string; day: number; phase: string; tag?: string | null };
 export type MiraMoment = { id: number; type: string; day: number; phase: string; source: string; status?: string | null; text: string };

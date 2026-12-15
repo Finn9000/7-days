@@ -6,7 +6,7 @@ falls back to code-side defaults so the game always keeps going.
 """
 import hashlib
 
-from . import checks, llm, persona
+from . import checks, daily_life, initiative, llm, persona
 from . import dialogue_rules as D
 from . import emotion as E
 from . import events as EV
@@ -69,7 +69,7 @@ FALLBACK = {
     "keep_company": ["Stay right there. Your shoulder is warmer than any pillow."],
     "portrait": ["That man? Just an old guest. He didn't like it here. Don't worry, darling. You won't end up like him."],
     # --- continuity lines: used offline so memory and mood still show without the model ---
-    "caught_escaping_promise": ["You promised me. You looked at me and promised you'd stay... and tonight I found you at the gate. Do you know what that does to me?"],
+    "caught_escaping_promise": ["You promised me. You looked at me and promised you'd stay... and then I found you at the gate. Do you know what that does to me?"],
     "promise_after_betrayal": ["You promised me once already, darling. On day {day} I found you at the gate. Say it again... and this time, mean it.",
                                "Promises are sweet. Yours tasted sweet the last time too, right up until the gate."],
     "leave_after_escape": ["Leave? Again? I still remember the cold of that gate on day {day}. Don't make me remember it twice."],
@@ -80,6 +80,16 @@ FALLBACK = {
     "comforted": ["...Thank you. I needed that more than I'll ever admit. Stay a little longer?"],
     "habit_company": ["You always find your way back to me. I've noticed, you know. I notice everything about you."],
     "notice_dodging": ["You do that a lot. Slip away from my questions. I'm patient, darling. I'll ask again."],
+    # --- mood lines (offline): her strongest feeling colours idle talk ---
+    "mood_abandonment_fear": ["Talk to me. Keep talking. When you go quiet I start imagining you gone."],
+    "mood_frustration": ["Mm. Fine. Say what you came to say, darling."],
+    "mood_possessiveness": ["Come closer. You're mine to look at, aren't you?"],
+    "mood_loneliness": ["Stay a little. It's so quiet here when you're elsewhere."],
+    "mood_jealousy": ["What were you thinking about just now? Not about leaving, I hope."],
+    "mood_happiness": ["Hehe. I'm in such a good mood today. Tell me something silly."],
+    "mood_calm": ["It's peaceful, isn't it? I like the house best when you're in it."],
+    "mood_curiosity": ["What are you thinking? You get a little crease, right here, when you think."],
+    "tea_ritual": ["Our usual cup. I've started setting out two without thinking... don't laugh at me."],
     "portrait_trusted": ["He was my last guest. He tried to leave on the seventh night. I don't want to talk about what happened next. Please don't make me."],
 }
 
@@ -96,7 +106,17 @@ DEFAULT_EXPRESSION = {
     "portrait_again": "suspicious_stare", "comforted": "shy_smile", "habit_company": "possessive_smile",
     "notice_dodging": "pouting",
 }
-MOOD_KEYS = {"neutral", "small_talk", "curious"}  # scripted keys whose face follows her mood
+MOOD_KEYS = {"neutral", "small_talk", "curious"}
+for _dim, _face in E.EXPRESSION_FOR.items():
+    DEFAULT_EXPRESSION.setdefault(f"mood_{_dim}", _face)
+DEFAULT_EXPRESSION["tea_ritual"] = "shy_smile"
+# Opening lines (initiative.py) and confided stories (daily_life.py) live with their rules.
+for _topic, (_lines, _face, _) in initiative.TOPICS.items():
+    FALLBACK[f"init_{_topic}"] = _lines
+    DEFAULT_EXPRESSION[f"init_{_topic}"] = _face
+for _cid, _c in daily_life.CONFIDES.items():
+    FALLBACK[_cid] = [_c["line"]]
+    DEFAULT_EXPRESSION[_cid] = "longing" if "longing" in EXPRESSIONS else "sad"  # scripted keys whose face follows her mood
 
 SIGHT_EVENTS = {"caught_searching", "forbidden_room", "escape_caught", "lie_caught", "promise_broken"}
 
@@ -110,8 +130,10 @@ def _latest(state, *types):
     return next((e for e in reversed(state.get("events", [])) if e["type"] in types), None)
 
 
-def fallback_line(state, key):
+def fallback_line(state, key, fill=None):
     line = _pick(FALLBACK.get(key) or FALLBACK["neutral"], state)
+    for k, v in (fill or {}).items():
+        line = line.replace("{" + k + "}", str(v))
     if "{day}" in line:
         e = _latest(state, "escape_caught", "promise_broken", "caught_searching", "forbidden_room", "lie_caught")
         line = line.replace("{day}", str(e["day"] if e else state["clock"]["day"]))
@@ -141,11 +163,17 @@ def continuity_key(state, key, player_text=None):
             return "trust_suspected"
     if ("portrait" in topics or "guest" in topics) and EV.count(state, "portrait_interest") >= 1 and key in ("curious", "neutral"):
         return "portrait_again"
+    if key == "share_tea" and sum(e.get("count", 1) for e in state.get("events", [])
+                                  if e["type"] == "shared_activity" and e.get("target") == "tea") >= 3:
+        return "tea_ritual"
     if key in ("small_talk", "neutral"):
         if EV.count(state, "avoided_question") >= 2:
             return "notice_dodging"
         if EV.count(state, "shared_activity") >= 3:
             return "habit_company"
+        mood = E.dominant(state)
+        if mood:
+            return f"mood_{mood}"
     return key
 
 
@@ -157,7 +185,7 @@ def _reconcile_intent(model_intent, heuristic):
     return model_intent
 
 
-def speak(state, player_text, key, context=None, memories=()):
+def speak(state, player_text, key, context=None, memories=(), fill=None):
     """Generate one Mira line.
 
     key: fallback/expression key (intent or event name).
@@ -188,8 +216,8 @@ def speak(state, player_text, key, context=None, memories=()):
     if text is None:
         if raw is not None:
             flags = flags + ["fallback"]
-        line_key = continuity_key(state, key, player_text)
-        text, source = fallback_line(state, line_key), "fallback"
+        line_key = key if key.startswith("init_") else continuity_key(state, key, player_text)
+        text, source = fallback_line(state, line_key, fill), "fallback"
     default_face = DEFAULT_EXPRESSION.get(line_key, "neutral")
     if line_key in MOOD_KEYS:
         default_face = E.expression(state, default_face)

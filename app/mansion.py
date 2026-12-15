@@ -6,6 +6,7 @@ the dialogue layer only receives the results to react to.
 import random
 import uuid
 
+from . import daily_life as DL
 from . import dialogue_rules as D
 from . import emotion as E
 from . import events as EV
@@ -86,7 +87,8 @@ CHOICES = [
     ("let_me_go", "\"Please... let me go home.\"", "ask_about_leaving", lambda s, a: not s["ultimatum_active"]),
     ("help_cook", "Offer to help her cook.", "help_cook", lambda s, a: a["id"] == "cooking"),
     ("share_tea", "Accept a cup of tea and sit with her.", "share_tea", lambda s, a: a["id"] == "tea"),
-    ("keep_company", "Sit beside her and keep her company.", "keep_company", lambda s, a: a["id"] in ("reading", "window")),
+    ("keep_company", "Sit beside her and keep her company.", "keep_company",
+     lambda s, a: a["id"] in ("reading", "window", "seeking")),
     ("compliment", "\"You look lovely today, Mira.\"", "affectionate", lambda s, a: True),
     ("ask_portrait", "\"Who is the man in the portrait?\"", "curious", lambda s, a: _has(s, "family_portrait")),
     ("apologize", "\"I'm sorry I worried you.\"", "apology",
@@ -95,8 +97,13 @@ CHOICES = [
     ("promise_stay", "\"I'll stay with you, Mira.\"", "promise_stay",
      lambda s, a: s["ultimatum_active"] and s["clock"]["day"] >= 2),
     ("never_agreed", "\"I never agreed to stay.\"", "refuse_stay", lambda s, a: s["ultimatum_active"]),
+] + [
+    # Personal questions unlocked by time spent together (daily_life.CONFIDES).
+    (cid, c["text"], "confide", (lambda cid: lambda s, a: DL.confide_available(s, cid, a["id"]))(cid))
+    for cid, c in DL.CONFIDES.items()
 ]
 CHOICE_INDEX = {c[0]: c for c in CHOICES}
+STORY_CHOICES = ("apologize", "promise_stay", "ask_portrait")  # never crowded out by small talk
 FINAL_CHOICES = [("stay_forever", "Take her hand. Stay with Mira forever."),
                  ("ask_leave", "Ask her to open the gate and let you go.")]
 
@@ -181,6 +188,9 @@ def activity(state):
         return act("watching", "watching your every move", "with_player", 0.97)
     if s >= 70 and ph != "night":
         return act("following", "following you from room to room", "with_player", 0.9)
+    mood = DL.mood_activity(state, act)  # recent events and feelings bend the routine
+    if mood:
+        return mood
     if ph == "morning":
         return act("cooking", "cooking breakfast", "kitchen", 0.5)
     if ph == "afternoon":
@@ -188,6 +198,8 @@ def activity(state):
             return act("napping", "napping on the living-room sofa", "living_room", 0.15, asleep=True)
         if s >= 55:
             return act("following", "keeping you close", "with_player", 0.85)
+        if DL.peaceful_afternoon(state):
+            return act("garden", "tending the moon garden", "garden", 0.2, away=True)
         return act("reading", "reading in the living room", "living_room", 0.45)
     if ph == "evening":
         if t >= 75:
@@ -467,15 +479,22 @@ def available_choices(state):
     a = activity(state)
     used = set(state["flags"].get("used_choices", []))
     picked = [c for c in CHOICES if c[0] not in used and c[3](state, a)]
-    # Activity-specific options first, then the rest in listed order, max 4.
+    # Activity-specific options first, then at most one unlocked personal question, then story choices
+    # (apologising, promising, the portrait) ahead of generic ones; max 4.
     special = [c for c in picked if c[2] in ("help_cook", "share_tea", "keep_company")]
-    rest = [c for c in picked if c not in special]
-    chosen = (special + rest)[:4]
+    confide = [c for c in picked if c[2] == "confide"][:1]
+    story = [c for cid in STORY_CHOICES for c in picked if c[0] == cid]
+    rest = [c for c in picked if c not in special and c not in story and c[2] != "confide"]
+    rest = story + rest
+    chosen = (special + confide + rest)[:4]
     if len(chosen) == 4 and not any(c[2] in ("ask_about_leaving", "refuse_stay") for c in chosen):
         risky = next((c for c in rest if c[2] in ("ask_about_leaving", "refuse_stay")), None)
         if risky:
             generic = [i for i, c in enumerate(chosen) if c[0] in ("thank_her", "compliment")]
-            chosen[generic[0] if generic else -1] = risky
+            spare = [i for i, c in enumerate(chosen) if c[0] not in STORY_CHOICES and c not in special]
+            slot = generic[0] if generic else spare[-1] if spare else None
+            if slot is not None:
+                chosen[slot] = risky
     return [{"id": c[0], "text": c[1]} for c in chosen]
 
 
@@ -490,9 +509,10 @@ def choose(state, choice_id):
         return _result(False, "That choice isn't available right now.")
     cid, text, event, _ = CHOICE_INDEX[choice_id]
     was_upset = E.upset(state)
+    act_id = activity(state)["id"]
     event = _promise_event(state, event)
     deltas = apply(state, event)
-    _record_choice(state, cid, event, text, was_upset)
+    _record_choice(state, cid, event, text, was_upset, act_id)
     state["flags"]["used_choices"].append(cid)
     scene = None
     if event == "share_tea":
@@ -503,6 +523,8 @@ def choose(state, choice_id):
     elif event == "keep_company":
         scene = "company"
     context = {"ask_portrait": "The player found the family portrait and is asking about the man in it."}.get(cid)
+    if cid in DL.CONFIDES:
+        context = DL.CONFIDES[cid]["context"]
     events = advance(state, 1)
     return {**_result(True, text, "choice", context, events=events, deltas=deltas, scene=scene),
             "event": event, "player_text": text}
@@ -518,15 +540,21 @@ def _promise_event(state, event):
 SHARED = {"share_tea": "tea", "help_cook": "cooking", "keep_company": "company"}
 
 
-def _record_choice(state, cid, event, text, was_upset):
+def _record_choice(state, cid, event, text, was_upset, act_id=None):
     if event in ("promise_stay", "promise_stay_doubted"):
         EV.make_promise(state, text)
     elif event in SHARED:
-        EV.record(state, "shared_activity", "witnessed", target=SHARED[event], action=text)
+        # Keeping her company is remembered by what she was doing: reading together, watching the moon.
+        target = act_id if event == "keep_company" and act_id in ("reading", "window") else SHARED[event]
+        EV.record(state, "shared_activity", "witnessed", target=target, action=text)
+        DL.note_shared(state, target)
+    elif event == "confide":
+        DL.note_confided(state, cid)
     elif cid == "ask_portrait":
         EV.record(state, "portrait_interest", "witnessed", action=text)
     elif event == "refuse_stay":
         EV.record(state, "rejected_affection", "witnessed", action=text)
+        DL.note_conflict(state)
     if event == "apology":
         EV.record(state, "apologized", "witnessed", action=text)
     if was_upset and event in ("kind", "apology", "affectionate"):
@@ -539,13 +567,16 @@ def _record_talk(state, text, forced, was_upset, mira_asked):
     low = (text or "").lower()
     if forced == "lie_detected":
         EV.record(state, "lie_caught", "witnessed", action=text)
+        DL.note_conflict(state)
     promised = said == "promise_stay" or any(f[0] == "promise" and "stay" in f[1].lower() for f in D.extract_facts(text))
     if promised:
         EV.make_promise(state, text)
     if said in ("refuse_stay", "rude"):
         EV.record(state, "rejected_affection", "witnessed", action=text)
+        DL.note_conflict(state)
     elif said == "threat":
         EV.record(state, "threatened", "witnessed", action=text)
+        DL.note_conflict(state)
     if said == "apology":
         EV.record(state, "apologized", "witnessed", action=text)
     if was_upset and said in ("kind", "apology", "affectionate"):

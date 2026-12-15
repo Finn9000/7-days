@@ -337,6 +337,7 @@ export default function App() {
           <div className="nameplate"><small>{v.mira_spoke !== false ? "宿命の少女" : "語り"}</small><b>{v.mira_spoke !== false ? "MIRA" : "NARRATOR"}</b></div>
           <div className="dialogue-box">
             {v.narration && <p className="narration">{v.narration}</p>}
+            {v.mira_spoke !== false && line?.initiated && <p className="initiated">Mira speaks first</p>}
             {v.mira_spoke !== false && line && <p>“{line.text}”</p>}
             {v.mira.feeling && !busy && <p className="feeling">{v.mira.feeling}</p>}
             {busy && <p className="thinking">Mira is thinking…</p>}

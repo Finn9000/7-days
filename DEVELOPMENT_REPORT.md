@@ -415,3 +415,48 @@ cd "C:\Users\DELL\Desktop\Games_Projects\7 Days"
 - By UI clicks: went to Mira, searched in front of her, and typed "Why don't you trust me?". Mira answered with the day-1 callback, and Her Mind listed "You caught them searching the kitchen".
 - There were no console errors.
 - The promise and betrayal route, emotional tone in the prompt, comforting her, dodged questions, and memory scoping across playthroughs are covered by automated tests only and were not clicked through in the browser.
+
+## 16. Phase 2, Milestone 2: dynamic Mira behaviour (2026-12-16)
+
+Not yet committed. Python decides everything below. The model only writes the words for a moment Python has already chosen.
+
+**New modules**
+- `app/daily_life.py`. Her mood can override the normal schedule:
+  - **Sulking:** after a quarrel she withdraws to her chamber for about one phase, while her frustration is 40 or higher.
+  - **Pacing the halls:** at night, if abandonment fear is 70 or higher, or the night after she caught you escaping.
+  - **Inspecting the room you searched:** if her suspicion is high after recent tampering.
+  - **Seeking you out:** in the afternoon or evening, when she is lonely and not too suspicious.
+  - **A peaceful garden afternoon:** when trust, calm and happiness are all high.
+- `app/daily_life.py` also adds four personal stories. Each one unlocks after enough shared activities: tea (chamomile and her mother's moon garden), cooking (plum dumplings), reading (the caged-songbird tale) and the window (watching the road). Each is told once per playthrough, and only while she is not upset. Each leaves a "confided" moment that she can mention later.
+- `app/initiative.py`. Mira sometimes speaks first:
+  - **Openers:** she confronts a betrayal, asks for a reconciliation, thanks you after you comforted her, asks about suspicious searching (without claiming she saw it), follows up a story she told, checks on your promise, admits loneliness, mentions a preference, asks about the portrait, invites you to an activity, or greets you warmly or coldly.
+  - **Limits:** she does not speak first more than once every 4 actions in the same day (the cooldown resets overnight). The limit is 3 openers per day. Each opener is used once per event, day or playthrough. There are no openers during endings, the final choice or pending events.
+
+**Changes to existing systems.** These reuse `events.py`, `emotion.py` and `recall.py`.
+- Keeping her company, cooking, tea and the new stories feed the shared-activity counts.
+- Rude remarks, lies, threats and refusals can start a sulk.
+- Walking away from her opening question is recorded as a dodged question.
+- The choice menu now protects story choices (apologise, promise, the portrait) from being crowded out, and offers at most one personal question at a time.
+- Each new behaviour has its own fallback lines and sprite.
+- The UI marks lines where "Mira speaks first".
+- No new relationship stats were added. Saves keep their schema. The new flags are added on first use.
+
+**Automated tests.** 171 pass: 134 from before and 37 new in `tests/test_phase2_behavior.py`.
+- **Covered:** the schedule overrides; the cooldown and daily limit; each opener firing only once; the knowledge boundary on suspicion openers; the unlocks and their consequences; the protection for story choices; and behaviour surviving a save and resume.
+- **Checks passed:** `tsc` and the frontend build.
+
+**Browser testing.** Mock AI, a scratchpad copy of the database, port 8012. The save was prepared by a script that uses only real game actions (befriending, collecting the route items, promising to stay). Everything after that was done with UI clicks and typed lines.
+
+1. **She spoke first:** walking to her in the living room, she said "Were you in the kitchen earlier, darling? Something had moved" (labelled "Mira speaks first").
+2. **Betrayal:** after a caught escape, she said "You promised me... and then I found you at the gate". A new typed promise was doubted. Two phases later she raised the broken promise unprompted.
+3. **Save and resume:** reloading the page and clicking Continue restored her opening line and her mood exactly.
+4. **Emotion changing behaviour:** two cruel lines made her shut herself in her chamber. She could not be reached that afternoon. In the evening she invited me back ("I'm still cross with you... Will you at least say you're sorry?"), and the apology was accepted.
+5. **Schedule after an event:** the night after the escape she was pacing the halls instead of sleeping.
+6. **Her Mind:** listed the whole chain of moments. There were no console errors.
+
+**Fixed during testing**
+- Her personal questions were crowding the "I'll stay with you" promise out of the menu.
+- The opener cooldown carried over across nights.
+- One cruel remark on top of the escape did not reach the old withdrawal threshold of 50, which has been lowered to 40.
+
+**Not covered in the browser (tests only):** the four personal stories and their invitations, seeking you out when lonely, inspecting a room, and the garden afternoon.

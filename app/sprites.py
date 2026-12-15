@@ -51,6 +51,12 @@ SCENES = {
     "ending_escape": f"{LIB}/horror_endings/mira_extending_hand.png",
     "ultimatum": f"{LIB}/horror_endings/mira_sinister_smile.png",
     "judgment": f"{LIB}/horror_endings/mira_extending_hand.png",
+    # Phase 2: mood-driven activities (sulking and the garden are away from the player)
+    "sulking": f"{LIB}/romantic/mira_pouting.png",
+    "pacing": f"{LIB}/confrontation/mira_silently_watching.png",
+    "inspecting": f"{LIB}/confrontation/mira_questioning_player.png",
+    "seeking": f"{LIB}/player_interactions/mira_holding_players_arm.png",
+    "garden": f"{LIB}/daily_activities/mira_looking_out_window.png",
 }
 
 

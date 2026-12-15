@@ -38,6 +38,7 @@ REACTIONS: Dict[str, Dict[str, int]] = {
     "escape_caught": {"abandonment_fear": 35, "frustration": 18, "possessiveness": 15, "happiness": -15, "calm": -15},
     "promise_broken": {"abandonment_fear": 12, "frustration": 10, "happiness": -8},
     "night_passes": {"loneliness": 2},
+    "confide": {"calm": 5, "loneliness": -6, "happiness": 3},
     # memory-only events
     "comforted": {"calm": 6, "loneliness": -6, "happiness": 4},
     "avoided_question": {"frustration": 3, "curiosity": 3},

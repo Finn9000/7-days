@@ -33,9 +33,11 @@ TYPES = {
     "threatened": (4, ("trust", "threat"), "They threatened you."),
     "apologized": (2, ("trust", "comfort"), "They apologised to you."),
     "lie_caught": (4, ("trust", "lies"), "They lied to your face about something you saw yourself."),
+    "confided": (3, ("past", "{target}"), "You opened up to them about your past."),
     "escape_caught": (5, ("leave", "gate", "trust", "escape"), "You caught them at the front gate trying to escape."),
 }
-SHARED_PHRASES = {"tea": "shared tea", "cooking": "cooked", "company": "sat quietly"}
+SHARED_PHRASES = {"tea": "shared tea", "cooking": "cooked", "company": "sat quietly",
+                  "reading": "read together", "window": "watched the moon"}
 # Repeatable kinds: one record per day and target, with a running count.
 COUNTED = {"shared_activity", "rejected_affection", "avoided_question", "apologized", "comforted",
            "caught_searching", "forbidden_room", "tampering_suspected", "portrait_interest", "threatened", "lie_caught"}
@@ -146,6 +148,8 @@ def describe(event):
     if event["type"] == "shared_activity":
         target = SHARED_PHRASES.get(target, target)
     text = text.replace("{target}", target)
+    if event["type"] == "confided" and event.get("reaction"):
+        text = event["reaction"]
     if event["type"] == "promise_made":
         text = {"broken": "They promised to stay with you, and broke that promise.",
                 "kept": "They promised to stay with you, and kept it."}.get(event.get("status"), text)

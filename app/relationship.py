@@ -39,6 +39,7 @@ EVENTS = {
     "escape_caught": {"trust": -30, "affection": -10, "suspicion": 35, "obsession": 12},
     # --- promise tracking (Python maps these; the model can never return them) ---
     "promise_broken": {"trust": -5, "obsession": 4},
+    "confide": {"trust": 2, "affection": 1},  # she opened up about her past (an unlocked conversation)
     "promise_stay_doubted": {"trust": 1, "affection": 2, "suspicion": -1, "obsession": 3},
     "night_passes": {"obsession": 2, "suspicion": -2},
 }
@@ -49,7 +50,7 @@ INTENT_EVENTS = (
     "promise_stay", "ask_about_leaving", "refuse_stay", "rude", "threat",
 )
 POSITIVE_REPEATABLE = {"small_talk", "curious", "kind", "affectionate", "honest", "apology", "promise_stay",
-                       "share_tea", "help_cook", "keep_company", "promise_stay_doubted"}
+                       "share_tea", "help_cook", "keep_company", "promise_stay_doubted", "confide"}
 
 
 def new_relationship():
