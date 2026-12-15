@@ -3,7 +3,7 @@ from . import dialogue_rules as D
 from . import knowledge as K
 from . import mansion as M
 from . import mira_ai
-from .memory import clear_long_memories, get_long_memories, save_long_memory
+from .memory import get_long_memories, save_long_memory
 from .sprites import SCENES
 
 OPENING = ("You're awake! You were talking in your sleep again... You said my name. "
@@ -11,7 +11,7 @@ OPENING = ("You're awake! You were talking in your sleep again... You said my na
 
 
 def new_game(player_id, player_name, seed=None):
-    clear_long_memories(player_id)  # each playthrough is a fresh relationship
+    # Each playthrough has its own memory scope (state["run_id"]). Earlier runs' memories are kept, never recalled.
     state = M.new_game(player_name, seed=seed)
     state["last_line"] = {"speaker": "Mira", "text": OPENING, "expression": "happy", "mood": "happy",
                           "portrait": SCENES["following"], "source": "script"}
@@ -25,7 +25,7 @@ def _push_history(state, user, reply):
 
 
 def _mira_says(state, player_id, key, player_text=None, context=None, scene=None):
-    memories = get_long_memories(player_id, 12, npc_name="Mira")
+    memories = get_long_memories(player_id, 30, npc_name="Mira", run_id=state.get("run_id"))
     said = mira_ai.speak(state, player_text, key, context, memories)
     state["last_line"] = {**mira_ai.line_payload(state, said, scene), "action": state.get("action", 0) + 1}
     _push_history(state, player_text or f"[{context or key}]", said["text"])
@@ -34,7 +34,7 @@ def _mira_says(state, player_id, key, player_text=None, context=None, scene=None
 
 def _remember(state, player_id, facts):
     for category, fact, importance, _pinned in facts:
-        save_long_memory(player_id, category, fact, importance, "Mira")
+        save_long_memory(player_id, category, fact, importance, "Mira", run_id=state.get("run_id"))
         K.add(state, "told", fact)
 
 
@@ -105,11 +105,12 @@ def talk(state, player_id, text):
         return {"ok": False, "message": msg, "view": M.view(state)}
     heuristic = D.classify_intent(text)
     denial = D.is_denial(text)
+    mira_asked = "?" in ((state.get("last_line") or {}).get("text") or "")
     forced, context = M.talk_context(state, denial)
     key = forced or ("suspect_probe" if context else heuristic)
     said = _mira_says(state, player_id, key, player_text=text, context=context)
     intent = forced or mira_ai.classify(state, said, text)
-    result = M.apply_talk(state, intent, text, denial)
+    result = M.apply_talk(state, intent, text, denial, mira_asked)
     _remember(state, player_id, D.extract_facts(text))
     _remember(state, player_id, [("told", f"The player said: {f}", 3, False) for f in said["remember"]])
     result["message"] = None

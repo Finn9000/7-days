@@ -1,4 +1,5 @@
 """Mira's persona card. The system prompt is rebuilt from it on every turn."""
+from . import emotion as E
 from . import relationship as R
 
 MAX_WORDS = 60
@@ -38,17 +39,18 @@ PERSONA = {
 }
 
 
-def revealed_secrets(rel):
+def revealed_secrets(rel, trust_shift=0):
+    """Secrets her relationship has earned. trust_shift comes from her mood (emotion.secret_trust_shift)."""
     return [s for s in PERSONA["secrets"]
-            if rel["trust"] >= s["min_trust"] and rel["affection"] >= s["min_affection"]]
+            if rel["trust"] >= s["min_trust"] + trust_shift and rel["affection"] >= s["min_affection"]]
 
 
-def hidden_secret_words(rel):
-    unlocked = {s["id"] for s in revealed_secrets(rel)}
+def hidden_secret_words(rel, trust_shift=0):
+    unlocked = {s["id"] for s in revealed_secrets(rel, trust_shift)}
     return [w for s in PERSONA["secrets"] if s["id"] not in unlocked for w in s["words"]]
 
 
-def build_system_prompt(state, knowledge_block, activity_label, include_secrets=True):
+def build_system_prompt(state, knowledge_block, activity_label, include_secrets=True, mind_block=""):
     card, rel = PERSONA, state["rel"]
     lv = R.level(rel)
     clock = state["clock"]
@@ -66,11 +68,13 @@ def build_system_prompt(state, knowledge_block, activity_label, include_secrets=
     if state.get("ultimatum_active"):
         p += ("You have given the player seven days to prove they love you. If they fail, or betray you, "
               "they will not survive your final judgment. You may allude to this but not explain mechanics.\n")
-    secrets = revealed_secrets(rel)
+    secrets = revealed_secrets(rel, E.secret_trust_shift(state))
     if secrets and include_secrets:
         p += "The player has earned these confidences; you may share them if the moment is right: " + \
              " ".join(s["text"] for s in secrets) + "\n"
     p += "You are guarding private matters about your past. If asked, deflect in character.\n" if len(secrets) < 2 else ""
     p += knowledge_block + "\n"
+    if mind_block:
+        p += mind_block + "\n"
     p += f"Reply in character in at most {MAX_WORDS} words. Speak only as Mira; no narration of the player's actions."
     return p

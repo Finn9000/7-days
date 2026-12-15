@@ -31,7 +31,8 @@ class GameServiceTests(unittest.TestCase):
 
     def test_small_talk_not_remembered(self):
         game.talk(self.s, self.pid, "hello")
-        self.assertEqual(get_long_memories(self.pid, npc_name="Mira"), [])
+        # Memories are scoped to the playthrough (Phase 2): earlier runs' memories are kept but not recalled.
+        self.assertEqual(get_long_memories(self.pid, npc_name="Mira", run_id=self.s["run_id"]), [])
 
     def test_ultimatum_line_after_prologue(self):
         for _ in range(3):

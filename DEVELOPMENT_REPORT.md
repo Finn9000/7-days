@@ -362,3 +362,56 @@ cd "C:\Users\DELL\Desktop\Games_Projects\7 Days"
 - **Mobile layout:** the CSS hides free-text input on narrow screens, inherited from the Figma prototype.
 - **Old database:** `app/abyssal_memory.db` is unused.
 - **No git:** nothing has been committed and there is no git repository.
+
+## 15. Phase 2, Milestone 1: emotional and event memory (2026-12-16)
+**Baseline.** A local git repository with the commit "v1.0 baseline", tagged `v1.0`, made before any change. Nothing was pushed. `.gitignore` excludes `.env`, keys and credentials, databases and backups, `.venv`, `node_modules`, `dist`, logs and temp files. The staged files were checked for secrets before the commit. Milestone 1 itself is not committed yet.
+
+**New modules**
+- `app/migrations.py`: database and save upgrades. Both are idempotent and only add, never drop.
+  - Before the first upgrade, an existing database is copied to `<db folder>/backups/<name>.<date-time>.pre-v2.db`.
+  - Old saves get `schema: 2`, a playthrough id (`run_id`), an emotion state, and events rebuilt from Mira's v1 knowledge ledger.
+- `app/events.py`: Mira's structured event memory.
+  - Each event records type, day, phase, room, action, reaction, significance (1–5), source (witnessed / told / suspected), topics, status, a link and a count.
+  - An event is recorded only when Mira could know it.
+  - Repeats are counted rather than stored again.
+  - Certainty can only rise.
+  - Events of significance 4 or more, and open promises, are never trimmed.
+- `app/emotion.py`: eight hidden feelings (happiness, loneliness, jealousy, fear of abandonment, frustration, curiosity, possessiveness, calm).
+  - Validated events move them by fixed amounts, and each phase they drift 25% back toward a baseline set by the relationship.
+  - They shape her tone line in the prompt, her default expression, and whether she shares secrets (up to 10 more Trust needed when she is hurt, 5 less when she is calm and happy).
+  - Players see only a one-line hint, never numbers.
+- `app/recall.py`: keyword topics from the player's words and intent. Only the top 4 events and the relevant facts go into the prompt.
+  - Pinned facts are always included.
+  - Broken promises and caught escapes always stay in mind.
+  - Habits (shared time, dodged questions, promising again after a betrayal) are summarised.
+
+**Promises**
+- A promise to stay opens a promise event.
+- Getting caught escaping while a promise is open marks it broken (a terminal state) and costs 5 Trust and adds 4 Obsession, on top of the caught-escape penalty.
+- Promising again after a betrayal applies `promise_stay_doubted` (+1 Trust instead of +4), links back to the broken promise, and Mira brings it up.
+- Choosing to stay at the end marks the promise kept.
+
+**Guardrails**
+- The model cannot create, edit or resolve events. Events from free text come only from the deterministic keyword rules applied to the player's own words.
+- The new relationship events (`promise_broken`, `promise_stay_doubted`) are not in the list of intents the model may return.
+- The prompt-leak check leaves out memories and mood, so retelling a memory isn't flagged.
+- A new check rejects "I saw you…" claims when Mira has witnessed no misdeed.
+- Offline fallback lines now use events and mood, for example "Why don't I trust you? Day 1, darling. I saw it with my own eyes."
+
+**Memories per playthrough.** A new game no longer deletes memories.
+- The new table `memory_runs` links each memory to the playthroughs it belongs to. A link table was used instead of a `run_id` column because the existing UNIQUE rule on `player_memories` would make two playthroughs share one row.
+- Mira recalls only the current playthrough's memories.
+- "Forget" hides a memory from the current playthrough. The record stays.
+- A resumed v1 save adopts that player's existing memories.
+
+**Tests:** 134 pass (83 existing and 51 new, in `tests/test_phase2_memory.py`).
+- One existing test was updated, because it assumed a new game wipes memories.
+- A real v1 save from the browser playthrough is used as a fixture (`tests/fixtures/v1_save_recovery_route.json`).
+- `tsc` is clean and `npm run build` succeeds.
+
+**Browser check (mock AI)**
+- A copy of a real v1 database was upgraded on server start, and its dated backup was created.
+- The v1 day-1 save resumed through Continue, with its old memory ("The player likes roses.") intact and the ultimatum rebuilt as a moment.
+- By UI clicks: went to Mira, searched in front of her, and typed "Why don't you trust me?". Mira answered with the day-1 callback, and Her Mind listed "You caught them searching the kitchen".
+- There were no console errors.
+- The promise and betrayal route, emotional tone in the prompt, comforting her, dodged questions, and memory scoping across playthroughs are covered by automated tests only and were not clicked through in the browser.

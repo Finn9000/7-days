@@ -13,8 +13,9 @@ load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
 from . import game, llm  # noqa: E402  (load .env first)
 from . import mansion as M  # noqa: E402
-from .memory import (delete_expedition, delete_long_memory, init_db, list_long_memories,  # noqa: E402
-                     load_expedition, load_save_by_session, save_expedition)
+from .memory import (adopt_legacy_memories, delete_expedition, forget_in_run, init_db,  # noqa: E402
+                     list_long_memories, load_expedition, load_save_by_session, save_expedition)
+from .migrations import LEGACY_RUN, migrate_state  # noqa: E402
 
 app = FastAPI(title="7 Days")
 init_db()
@@ -43,13 +44,21 @@ class Move(BaseModel):
     room: str = Field(max_length=40)
 
 
+def _prepare(player_id, state):
+    """Upgrade a loaded save to the current schema (idempotent) and scope its memories."""
+    migrate_state(state)
+    if state.get("run_id") == LEGACY_RUN:
+        adopt_legacy_memories(player_id, LEGACY_RUN)
+    return state
+
+
 def _session(sid):
     entry = SESSIONS.get(sid)
     if not entry:
         found = load_save_by_session(sid)
         if not found:
             raise HTTPException(404, "Game not found. Start a new game.")
-        entry = SESSIONS[sid] = {"player_id": found[0], "state": found[1]}
+        entry = SESSIONS[sid] = {"player_id": found[0], "state": _prepare(found[0], found[1])}
     return entry
 
 
@@ -77,7 +86,7 @@ def resume(body: Resume):
     if not found or not isinstance(found[1], dict) or "clock" not in found[1]:
         raise HTTPException(404, "No saved game for this player.")
     sid, state = found
-    SESSIONS[sid] = {"player_id": body.player_id.strip(), "state": state}
+    SESSIONS[sid] = {"player_id": body.player_id.strip(), "state": _prepare(body.player_id.strip(), state)}
     return {"session_id": sid, "ok": True, "view": M.view(state)}
 
 
@@ -131,16 +140,17 @@ def escape(sid: str):
 @app.get("/api/game/{sid}/memories")
 def memories(sid: str):
     e = _session(sid)
-    return {"long_term": list_long_memories(e["player_id"], 50),
+    return {"long_term": list_long_memories(e["player_id"], 50, run_id=e["state"].get("run_id")),
             "short_term": e["state"]["history"], "knowledge": e["state"]["knowledge"]}
 
 
 @app.delete("/api/game/{sid}/memories/{memory_id}")
 def forget(sid: str, memory_id: str):
     e = _session(sid)
-    if not delete_long_memory(e["player_id"], memory_id):
+    run_id = e["state"].get("run_id")
+    if not forget_in_run(e["player_id"], memory_id, run_id):
         raise HTTPException(404, "Memory not found.")
-    return {"ok": True, "long_term": list_long_memories(e["player_id"], 50)}
+    return {"ok": True, "long_term": list_long_memories(e["player_id"], 50, run_id=run_id)}
 
 
 @app.get("/api/save/{player_id}")

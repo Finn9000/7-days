@@ -306,6 +306,13 @@ export default function App() {
                 </div>
               ))}
             </div>
+            <b className="mem-title">Moments she remembers</b>
+            <div className="mem-list moments">
+              {(v.memories ?? []).length === 0 && <p className="muted">Nothing has happened between you that she would remember.</p>}
+              {(v.memories ?? []).map((m) => (
+                <p key={m.id} className={m.source}><span>{m.source === "suspected" ? "suspects" : m.source}</span>{m.text.replace(/^Day \d+ \w+: /, "").replace(/ \([^)]*\)$/, "")}<small> · day {m.day}</small></p>
+              ))}
+            </div>
             <b className="mem-title">Long-term memories of you</b>
             <div className="mem-list">
               {memories.length === 0 && <p className="muted">She hasn't stored anything important yet. Small talk is forgotten.</p>}
@@ -331,6 +338,7 @@ export default function App() {
           <div className="dialogue-box">
             {v.narration && <p className="narration">{v.narration}</p>}
             {v.mira_spoke !== false && line && <p>“{line.text}”</p>}
+            {v.mira.feeling && !busy && <p className="feeling">{v.mira.feeling}</p>}
             {busy && <p className="thinking">Mira is thinking…</p>}
           </div>
           <div className="choices">

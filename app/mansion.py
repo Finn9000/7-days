@@ -4,7 +4,11 @@ Everything here is deterministic Python. No model output can change this state;
 the dialogue layer only receives the results to react to.
 """
 import random
+import uuid
 
+from . import dialogue_rules as D
+from . import emotion as E
+from . import events as EV
 from . import knowledge as K
 from . import relationship as R
 from .sprites import SCENES
@@ -101,7 +105,7 @@ FINAL_CHOICES = [("stay_forever", "Take her hand. Stay with Mira forever."),
 def new_game(player_name="Guest", seed=None):
     seed = seed if seed is not None else random.randrange(1, 10**9)
     state = {
-        "version": 1, "seed": seed, "player_name": (player_name or "Guest").strip()[:24] or "Guest",
+        "version": 1, "schema": 2, "run_id": uuid.uuid4().hex, "seed": seed, "player_name": (player_name or "Guest").strip()[:24] or "Guest",
         "clock": {"day": 0, "phase": "evening", "tick": 0, "total_ticks": 0},
         "ultimatum_active": False,
         "room": "bedroom",
@@ -109,9 +113,12 @@ def new_game(player_name="Guest", seed=None):
         "inventory": [],
         "room_items": {r: list(items) for r, items in ROOM_ITEMS.items()},
         "disturbed": [],
-        "flags": {"tea_day": None, "watch_day": None, "talks": 0, "escape_attempts": 0, "used_choices": []},
+        "flags": {"tea_day": None, "watch_day": None, "talks": 0, "escape_attempts": 0, "used_choices": [],
+                  "dodges": {}},
         "recent_events": [],
         "knowledge": {},
+        "events": [],
+        "emotion": E.initial(R.START),
         "log": [],
         "history": [],
         "ending": None,
@@ -135,6 +142,7 @@ def apply(state, event):
     """Apply a validated relationship event, then check the trust-death rule."""
     applied = R.apply_event(state["rel"], event, state["recent_events"])
     state["recent_events"] = (state["recent_events"] + [event])[-8:]
+    E.react(state, event)
     if state["rel"]["trust"] <= 0 and not state["ending"]:
         end(state, "failure_trust")
     return applied
@@ -240,7 +248,9 @@ def _next_phase(state):
         state["pending_mira_event"] = "ultimatum"
         events.append(log(state, "At your first dinner together, Mira sets down her fork and smiles. Seven days. She has given you seven days."))
         K.add(state, "witnessed", "You announced the seven-day ultimatum to the player at dinner.", "ultimatum")
+        EV.record(state, "ultimatum", "witnessed", action="Mira announced the seven-day ultimatum at dinner.")
         return events
+    E.drift(state)
     i = PHASES.index(c["phase"])
     if i == len(PHASES) - 1:
         apply(state, "night_passes")
@@ -263,6 +273,8 @@ def _check_tampering(state):
         state["disturbed"].remove(room)
         K.add(state, "suspects", f"Someone has been rummaging in the {ROOMS[room]['name'].lower()}.", f"tamper:{room}")
         apply(state, "tampering_suspected")
+        EV.record(state, "tampering_suspected", "suspected", target=ROOMS[room]["name"].lower(), room=room,
+                  reaction="She frowned at something out of place.")
         return [log(state, f"Mira pauses in the {ROOMS[room]['name'].lower()}, frowning at something out of place.")]
     return []
 
@@ -313,6 +325,8 @@ def move(state, room_id):
         K.add(state, "witnessed", f"The player tried to enter the {ROOMS[room_id]['name'].lower()} on day {state['clock']['day']}.",
               f"caught:forbidden:{room_id}")
         deltas = apply(state, "forbidden_room_witnessed")
+        EV.record(state, "forbidden_room", "witnessed", target=ROOMS[room_id]["name"].lower(), room=room_id,
+                  action="Tried to open a forbidden door.", reaction="She blocked the door.")
         msg = log(state, f"Mira steps in front of the {ROOMS[room_id]['name'].lower()} door before you can open it.")
         return _result(False, msg, "forbidden_blocked", f"The player tried to enter the forbidden {ROOMS[room_id]['name']} right in front of you. You blocked the door.",
                        deltas=deltas, scene="blocking")
@@ -324,6 +338,8 @@ def move(state, room_id):
         if ROOMS[room_id]["forbidden"] and not a["asleep"]:
             K.add(state, "witnessed", f"The player entered the {ROOMS[room_id]['name'].lower()}.", f"caught:forbidden:{room_id}")
             deltas = apply(state, "forbidden_room_witnessed")
+            EV.record(state, "forbidden_room", "witnessed", target=ROOMS[room_id]["name"].lower(), room=room_id,
+                      action="Walked into a forbidden room.", reaction="She ordered them out.")
             return _result(True, msg, "forbidden_entered", f"The player walked into the forbidden {ROOMS[room_id]['name']} while you were there.", deltas=deltas)
     return _result(True, msg)
 
@@ -339,6 +355,8 @@ def search(state):
         K.add(state, "witnessed", f"You caught the player searching the {name.lower()} on day {state['clock']['day']}.",
               f"caught:search:{room}")
         deltas = apply(state, "forbidden_room_witnessed" if forbidden else "search_witnessed")
+        EV.record(state, "caught_searching", "witnessed", target=name.lower(), room=room,
+                  action="Rummaged through her things.", reaction="\"Looking for something, darling?\"")
         events = advance(state, 1)
         msg = log(state, f"You start rummaging through the {name.lower()}, but Mira is watching. \"Looking for something, darling?\"")
         return _result(False, msg, "caught_searching", f"You just caught the player rummaging through the {name} in front of you.",
@@ -424,6 +442,11 @@ def attempt_escape(state, roll=None):
     day = state["clock"]["day"]
     K.add(state, "witnessed", f"You caught the player trying to escape through the front gate on day {day}.", "caught:escape")
     deltas = apply(state, "escape_caught")
+    EV.record(state, "escape_caught", "witnessed", target="front gate", room="foyer",
+              action="Tried to cut the gate chain.", reaction="She took the bolt cutters and dragged them back.")
+    if EV.break_promises(state, "Tried to escape after promising to stay."):
+        for stat, d in apply(state, "promise_broken").items():
+            deltas[stat] = deltas.get(stat, 0) + d
     state["inventory"].remove("bolt_cutters")
     state["room_items"]["basement"].append("bolt_cutters")
     state["flags"]["watch_day"] = day
@@ -466,7 +489,10 @@ def choose(state, choice_id):
     if choice_id not in offered:
         return _result(False, "That choice isn't available right now.")
     cid, text, event, _ = CHOICE_INDEX[choice_id]
+    was_upset = E.upset(state)
+    event = _promise_event(state, event)
     deltas = apply(state, event)
+    _record_choice(state, cid, event, text, was_upset)
     state["flags"]["used_choices"].append(cid)
     scene = None
     if event == "share_tea":
@@ -482,6 +508,57 @@ def choose(state, choice_id):
             "event": event, "player_text": text}
 
 
+def _promise_event(state, event):
+    """A promise made after a broken one is worth less, and Mira remembers why."""
+    if event == "promise_stay" and EV.broken_promises(state):
+        return "promise_stay_doubted"
+    return event
+
+
+SHARED = {"share_tea": "tea", "help_cook": "cooking", "keep_company": "company"}
+
+
+def _record_choice(state, cid, event, text, was_upset):
+    if event in ("promise_stay", "promise_stay_doubted"):
+        EV.make_promise(state, text)
+    elif event in SHARED:
+        EV.record(state, "shared_activity", "witnessed", target=SHARED[event], action=text)
+    elif cid == "ask_portrait":
+        EV.record(state, "portrait_interest", "witnessed", action=text)
+    elif event == "refuse_stay":
+        EV.record(state, "rejected_affection", "witnessed", action=text)
+    if event == "apology":
+        EV.record(state, "apologized", "witnessed", action=text)
+    if was_upset and event in ("kind", "apology", "affectionate"):
+        EV.record(state, "comforted", "witnessed", action=text)
+
+
+def _record_talk(state, text, forced, was_upset, mira_asked):
+    """Events from free text come only from deterministic rules applied to the player's words."""
+    said = D.classify_intent(text)
+    low = (text or "").lower()
+    if forced == "lie_detected":
+        EV.record(state, "lie_caught", "witnessed", action=text)
+    promised = said == "promise_stay" or any(f[0] == "promise" and "stay" in f[1].lower() for f in D.extract_facts(text))
+    if promised:
+        EV.make_promise(state, text)
+    if said in ("refuse_stay", "rude"):
+        EV.record(state, "rejected_affection", "witnessed", action=text)
+    elif said == "threat":
+        EV.record(state, "threatened", "witnessed", action=text)
+    if said == "apology":
+        EV.record(state, "apologized", "witnessed", action=text)
+    if was_upset and said in ("kind", "apology", "affectionate"):
+        EV.record(state, "comforted", "witnessed", action=text)
+    if ("portrait" in low or "painting" in low) and ("family_portrait" in state["inventory"] or "?" in low):
+        EV.record(state, "portrait_interest", "witnessed", action=text)
+    if mira_asked and said in ("small_talk", "neutral") and "?" not in low:
+        day = str(state["clock"]["day"])
+        dodges = state["flags"].setdefault("dodges", {})
+        dodges[day] = dodges.get(day, 0) + 1
+        EV.record(state, "avoided_question", "witnessed", action=text)
+
+
 def talk_context(state, denial):
     """(forced_intent, context) for a free-text line, based only on what Mira knows."""
     if denial and K.witnessed_today(state, "caught"):
@@ -491,8 +568,12 @@ def talk_context(state, denial):
     return None, None
 
 
-def apply_talk(state, intent, player_text, denial=False):
-    """Apply the validated intent of a free-text line. Lies about witnessed acts are caught."""
+def apply_talk(state, intent, player_text, denial=False, mira_asked=False):
+    """Apply the validated intent of a free-text line. Lies about witnessed acts are caught.
+
+    Stat changes use the reconciled intent (as in v1). Memory events use only the player's own
+    words, read by the deterministic keyword rules, so model output can never create an event.
+    """
     blocked = _guard(state)
     if blocked:
         return blocked
@@ -500,7 +581,10 @@ def apply_talk(state, intent, player_text, denial=False):
         intent = "neutral"
     forced, context = talk_context(state, denial)
     intent = forced or intent
+    was_upset = E.upset(state)
+    intent = _promise_event(state, intent)
     deltas = apply(state, intent)
+    _record_talk(state, player_text, forced, was_upset, mira_asked)
     state["flags"]["talks"] += 1
     events = advance(state, 1) if state["flags"]["talks"] % 2 == 0 else []
     return {**_result(True, "", "talk", context, events=events, deltas=deltas), "event": intent}
@@ -510,6 +594,7 @@ def final_decision(state, decision):
     if not state["awaiting_final"]:
         return _result(False, "There is nothing to decide yet.")
     if decision == "stay_forever":
+        EV.keep_promises(state)
         end(state, "devotion")
         return _result(True, "You take her hand. The gate stays closed, and you no longer mind.", "ending")
     if decision == "ask_leave":
@@ -542,11 +627,13 @@ def view(state):
         "relationship": {"level": R.level(state["rel"]), "mood": R.mood_label(state["rel"]),
                          "devotion_met": R.devotion_met(state["rel"]), "threshold": R.DEVOTION_THRESHOLD},
         "mira": {"activity": a["id"], "label": a["label"], "location": where, "present": mira_present(state),
-                 "awake": not a["asleep"], "can_talk": mira_can_see(state), "scene": SCENES.get(a["id"])},
+                 "awake": not a["asleep"], "can_talk": mira_can_see(state), "scene": SCENES.get(a["id"]),
+                 "feeling": E.hint(state) if mira_present(state) and not a["asleep"] else None},
         "inventory": [{"id": i, **ITEMS[i]} for i in state["inventory"]],
         "choices": available_choices(state),
         "escape": escape_outlook(state),
         "knowledge": K.ledger(state),
+        "memories": EV.for_view(state),
         "narration": state.get("narration"),
         "last_line": state.get("last_line"),
         "log": state["log"][-8:],

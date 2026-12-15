@@ -1,0 +1,455 @@
+{
+ "version": 1,
+ "seed": 793137710,
+ "player_name": "Finn",
+ "clock": {
+  "day": 5,
+  "phase": "night",
+  "tick": 0,
+  "total_ticks": 60
+ },
+ "ultimatum_active": true,
+ "room": "foyer",
+ "rel": {
+  "trust": 59,
+  "affection": 70,
+  "suspicion": 56,
+  "obsession": 65
+ },
+ "inventory": [
+  "silver_key",
+  "scratched_map",
+  "family_portrait",
+  "iron_key",
+  "ritual_diary",
+  "bolt_cutters"
+ ],
+ "room_items": {
+  "bedroom": [
+   "pressed_rose"
+  ],
+  "living_room": [],
+  "kitchen": [],
+  "hallway": [],
+  "storage_room": [],
+  "basement": [],
+  "foyer": []
+ },
+ "disturbed": [
+  "storage_room",
+  "basement"
+ ],
+ "flags": {
+  "tea_day": 4,
+  "watch_day": 2,
+  "talks": 0,
+  "escape_attempts": 2,
+  "used_choices": []
+ },
+ "recent_events": [
+  "affectionate",
+  "kind",
+  "affectionate",
+  "kind",
+  "curious",
+  "keep_company",
+  "affectionate",
+  "kind"
+ ],
+ "knowledge": {
+  "witnessed": [
+   {
+    "fact": "You found the player collapsed in the woods and carried them home.",
+    "day": 0,
+    "phase": "evening",
+    "tag": "arrival"
+   },
+   {
+    "fact": "You announced the seven-day ultimatum to the player at dinner.",
+    "day": 1,
+    "phase": "morning",
+    "tag": "ultimatum"
+   },
+   {
+    "fact": "You caught the player trying to escape through the front gate on day 2.",
+    "day": 2,
+    "phase": "evening",
+    "tag": "caught:escape"
+   }
+  ],
+  "told": [],
+  "suspects": [
+   {
+    "fact": "Someone has been rummaging in the hallway.",
+    "day": 1,
+    "phase": "night",
+    "tag": "tamper:hallway"
+   },
+   {
+    "fact": "Someone has been rummaging in the kitchen.",
+    "day": 2,
+    "phase": "morning",
+    "tag": "tamper:kitchen"
+   },
+   {
+    "fact": "Someone has been rummaging in the living room.",
+    "day": 3,
+    "phase": "evening",
+    "tag": "tamper:living_room"
+   }
+  ]
+ },
+ "log": [
+  {
+   "day": 1,
+   "phase": "morning",
+   "text": "At your first dinner together, Mira sets down her fork and smiles. Seven days. She has given you seven days."
+  },
+  {
+   "day": 1,
+   "phase": "morning",
+   "text": "You walk to the Kitchen."
+  },
+  {
+   "day": 1,
+   "phase": "afternoon",
+   "text": "It is now afternoon. Mira is reading in the living room."
+  },
+  {
+   "day": 1,
+   "phase": "afternoon",
+   "text": "You found the Silver Key. A small silver key from a kitchen drawer. It smells of cinnamon."
+  },
+  {
+   "day": 1,
+   "phase": "afternoon",
+   "text": "You walk to the Hallway."
+  },
+  {
+   "day": 1,
+   "phase": "evening",
+   "text": "It is now evening. Mira is having tea in the living room."
+  },
+  {
+   "day": 1,
+   "phase": "evening",
+   "text": "You found the Scratched Map. A floor plan scratched into the wallpaper's backing: a servants' passage leads from storage to the gate."
+  },
+  {
+   "day": 1,
+   "phase": "evening",
+   "text": "You walk to the Storage Room."
+  },
+  {
+   "day": 1,
+   "phase": "night",
+   "text": "It is now night. Mira is keeping a silent vigil in the hallway."
+  },
+  {
+   "day": 1,
+   "phase": "night",
+   "text": "Mira pauses in the hallway, frowning at something out of place."
+  },
+  {
+   "day": 1,
+   "phase": "night",
+   "text": "You found the Bolt Cutters. Rusty but strong enough to cut the gate chain."
+  },
+  {
+   "day": 1,
+   "phase": "night",
+   "text": "You walk to the Hallway."
+  },
+  {
+   "day": 1,
+   "phase": "night",
+   "text": "You return to your bed and let sleep take you."
+  },
+  {
+   "day": 2,
+   "phase": "morning",
+   "text": "Day 2 begins. 6 day(s) remain."
+  },
+  {
+   "day": 2,
+   "phase": "morning",
+   "text": "Mira pauses in the kitchen, frowning at something out of place."
+  },
+  {
+   "day": 2,
+   "phase": "morning",
+   "text": "You walk to the Kitchen."
+  },
+  {
+   "day": 2,
+   "phase": "afternoon",
+   "text": "It is now afternoon. Mira is reading in the living room."
+  },
+  {
+   "day": 2,
+   "phase": "afternoon",
+   "text": "You walk to the Living Room."
+  },
+  {
+   "day": 2,
+   "phase": "evening",
+   "text": "It is now evening. Mira is gazing out of the hallway window."
+  },
+  {
+   "day": 2,
+   "phase": "evening",
+   "text": "You walk to the Front Gate."
+  },
+  {
+   "day": 2,
+   "phase": "evening",
+   "text": "A hand closes around your wrist. Mira takes the bolt cutters and drags you back to your bedroom. Later you hear her heels on the basement stairs, and a heavy lock turning below."
+  },
+  {
+   "day": 2,
+   "phase": "evening",
+   "text": "You let the hours slip by."
+  },
+  {
+   "day": 2,
+   "phase": "night",
+   "text": "It is now night. Mira is watching your every move."
+  },
+  {
+   "day": 2,
+   "phase": "night",
+   "text": "You return to your bed and let sleep take you."
+  },
+  {
+   "day": 3,
+   "phase": "morning",
+   "text": "Day 3 begins. 5 day(s) remain."
+  },
+  {
+   "day": 3,
+   "phase": "morning",
+   "text": "You walk to the Living Room."
+  },
+  {
+   "day": 3,
+   "phase": "morning",
+   "text": "You found the Family Portrait. Mira beside a pale young man. The brass plate is scratched out. Day VII is circled on the back."
+  },
+  {
+   "day": 3,
+   "phase": "afternoon",
+   "text": "It is now afternoon. Mira is keeping you close."
+  },
+  {
+   "day": 3,
+   "phase": "afternoon",
+   "text": "You found the Iron Key. Hidden behind the portrait frame. Cold, heavy, old."
+  },
+  {
+   "day": 3,
+   "phase": "afternoon",
+   "text": "You let the hours slip by."
+  },
+  {
+   "day": 3,
+   "phase": "evening",
+   "text": "It is now evening. Mira is having tea in the living room."
+  },
+  {
+   "day": 3,
+   "phase": "evening",
+   "text": "Mira pauses in the living room, frowning at something out of place."
+  },
+  {
+   "day": 3,
+   "phase": "evening",
+   "text": "You walk to the Basement."
+  },
+  {
+   "day": 3,
+   "phase": "evening",
+   "text": "You found the Ritual Diary. Mira's diary. 'On the seventh midnight I will know if they love me. If not, they stay forever, one way or another.'"
+  },
+  {
+   "day": 3,
+   "phase": "night",
+   "text": "It is now night. Mira is keeping a silent vigil in the hallway."
+  },
+  {
+   "day": 3,
+   "phase": "night",
+   "text": "You found the Bolt Cutters. Rusty but strong enough to cut the gate chain."
+  },
+  {
+   "day": 3,
+   "phase": "night",
+   "text": "You return to your bed and let sleep take you."
+  },
+  {
+   "day": 4,
+   "phase": "morning",
+   "text": "Day 4 begins. 4 day(s) remain."
+  },
+  {
+   "day": 4,
+   "phase": "morning",
+   "text": "You walk to the Kitchen."
+  },
+  {
+   "day": 4,
+   "phase": "afternoon",
+   "text": "It is now afternoon. Mira is keeping you close."
+  },
+  {
+   "day": 4,
+   "phase": "evening",
+   "text": "It is now evening. Mira is having tea in the living room."
+  },
+  {
+   "day": 4,
+   "phase": "evening",
+   "text": "You walk to the Living Room."
+  },
+  {
+   "day": 4,
+   "phase": "evening",
+   "text": "You walk to the Hallway."
+  },
+  {
+   "day": 4,
+   "phase": "night",
+   "text": "It is now night. Mira is keeping a silent vigil in the hallway."
+  },
+  {
+   "day": 5,
+   "phase": "morning",
+   "text": "Day 5 begins. 3 day(s) remain."
+  },
+  {
+   "day": 5,
+   "phase": "morning",
+   "text": "You walk to the Kitchen."
+  },
+  {
+   "day": 5,
+   "phase": "afternoon",
+   "text": "It is now afternoon. Mira is keeping you close."
+  },
+  {
+   "day": 5,
+   "phase": "evening",
+   "text": "It is now evening. Mira is gazing out of the hallway window."
+  },
+  {
+   "day": 5,
+   "phase": "evening",
+   "text": "You walk to the Hallway."
+  },
+  {
+   "day": 5,
+   "phase": "night",
+   "text": "It is now night. Mira is asleep in her chamber."
+  },
+  {
+   "day": 5,
+   "phase": "night",
+   "text": "You walk to the Front Gate."
+  },
+  {
+   "day": 5,
+   "phase": "night",
+   "text": "The chain falls away. You slip through the gate into the cold dawn air."
+  },
+  {
+   "day": 5,
+   "phase": "night",
+   "text": "Ending reached: THE OPEN GATE."
+  }
+ ],
+ "history": [
+  {
+   "role": "user",
+   "content": "\"You look lovely today, Mira.\""
+  },
+  {
+   "role": "assistant",
+   "content": "Hehe... careful, darling. I'll fall even harder, and then you'll never get rid of me."
+  },
+  {
+   "role": "user",
+   "content": "\"Thank you for taking care of me.\""
+  },
+  {
+   "role": "assistant",
+   "content": "You're sweet when you want to be. Keep it up and I might start believing you."
+  },
+  {
+   "role": "user",
+   "content": "\"You look lovely today, Mira.\""
+  },
+  {
+   "role": "assistant",
+   "content": "Hehe... careful, darling. I'll fall even harder, and then you'll never get rid of me."
+  },
+  {
+   "role": "user",
+   "content": "\"Thank you for taking care of me.\""
+  },
+  {
+   "role": "assistant",
+   "content": "You're sweet when you want to be. Keep it up and I might start believing you."
+  },
+  {
+   "role": "user",
+   "content": "\"Who is the man in the portrait?\""
+  },
+  {
+   "role": "assistant",
+   "content": "He was my last guest. He tried to leave on the seventh night. I don't want to talk about what happened next. Please don't make me."
+  },
+  {
+   "role": "user",
+   "content": "Sit beside her and keep her company."
+  },
+  {
+   "role": "assistant",
+   "content": "Stay right there. Your shoulder is warmer than any pillow."
+  },
+  {
+   "role": "user",
+   "content": "\"You look lovely today, Mira.\""
+  },
+  {
+   "role": "assistant",
+   "content": "Hehe... careful, darling. I'll fall even harder, and then you'll never get rid of me."
+  },
+  {
+   "role": "user",
+   "content": "\"Thank you for taking care of me.\""
+  },
+  {
+   "role": "assistant",
+   "content": "You're sweet when you want to be. Keep it up and I might start believing you."
+  }
+ ],
+ "ending": {
+  "type": "escape",
+  "key": "escape",
+  "title": "THE OPEN GATE",
+  "text": "Dawn breaks beyond the iron fence. Behind you, the mansion sighs your name.",
+  "cause": "You escaped. But some promises follow."
+ },
+ "awaiting_final": false,
+ "offered_choices": [],
+ "last_line": {
+  "speaker": "Mira",
+  "text": "Dawn breaks beyond the iron fence. Behind you, the mansion sighs your name.",
+  "expression": "ending",
+  "mood": "obsessive",
+  "portrait": "/assets/mira-library/sprites/horror_endings/mira_extending_hand.png",
+  "source": "script",
+  "action": 65
+ },
+ "narration": "The chain snaps. You run, and the gate swings shut behind you.",
+ "action": 65
+}

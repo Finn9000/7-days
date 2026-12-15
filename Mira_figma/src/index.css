@@ -219,6 +219,8 @@
 .mira-away { position: absolute; z-index: 3; left: 50%; top: 34%; transform: translateX(-50%); text-align: center; color: #9c8b96; font: italic 22px "Cormorant Garamond"; }
 .mira-away small { display: block; margin-top: 6px; color: #6d5d68; font: 9px "DM Sans"; letter-spacing: .2em; text-transform: uppercase; }
 .scene-card { position: absolute; z-index: 4; right: 4.5%; top: 6%; width: min(300px, 26vw); object-fit: contain; border: 1px solid rgba(223,137,177,.3); outline: 6px solid rgba(10,7,12,.85); background-color: #1c121a; box-shadow: 0 18px 40px #050307, 0 0 30px rgba(176,60,111,.15); }
+.dialogue-box .feeling { margin: 8px 0 0; color: #8f7584; font: italic 12px/1.4 "Cormorant Garamond"; }
+.mem-list.moments p.suspected { color: #a99aa3; font-style: italic; }
 .dialogue-box .narration { margin-bottom: 10px; color: #a8949f; font: italic 14px/1.45 "Cormorant Garamond"; }
 .dialogue-box .thinking { margin-top: 8px; color: #c27b9d; font-size: 10px; letter-spacing: .14em; text-transform: uppercase; animation: pulse 1.2s infinite; }
 @keyframes pulse { 50% { opacity: .35; } }

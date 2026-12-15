@@ -11,6 +11,7 @@ export type Line = {
   speaker: string; text: string; expression: string; mood: Mood; portrait?: string | null; source: string;
 };
 export type KnowledgeEntry = { fact: string; day: number; phase: string; tag?: string | null };
+export type MiraMoment = { id: number; type: string; day: number; phase: string; source: string; status?: string | null; text: string };
 export type Ending = { type: "escape" | "devotion" | "failure"; key: string; title: string; text: string; cause: string };
 
 export type GameView = {
@@ -21,11 +22,12 @@ export type GameView = {
   rooms: RoomView[];
   stats: Stats;
   relationship: { level: string; mood: string; devotion_met: boolean; threshold: number };
-  mira: { activity: string; label: string; location: string; present: boolean; awake: boolean; can_talk: boolean; scene?: string | null };
+  mira: { activity: string; label: string; location: string; present: boolean; awake: boolean; can_talk: boolean; scene?: string | null; feeling?: string | null };
   inventory: { id: string; name: string; kind: string; desc: string }[];
   choices: { id: string; text: string }[];
   escape: { possible: boolean; risk: number; blockers: string[]; window: string; opportunity: boolean };
   knowledge: { witnessed: KnowledgeEntry[]; told: KnowledgeEntry[]; suspects: KnowledgeEntry[] };
+  memories?: MiraMoment[];
   narration: string | null;
   last_line: Line | null;
   log: { day: number; phase: string; text: string }[];

@@ -31,7 +31,11 @@ def trim_words(reply, limit=MAX_WORDS):
     return cut[:end + 1] if end > len(cut) // 2 else cut.rstrip(",;:") + "…"
 
 
-def auto_flags(reply, system="", hidden_secret_words=()):
+# Claims of having seen the player do something. Allowed only when Mira really witnessed a misdeed.
+SIGHT_CLAIM = r"\bi (saw|watched|caught) you (sneak|search|rummag|in the|go into|going into|take|taking|steal|at the gate|trying|by the gate)"
+
+
+def auto_flags(reply, system="", hidden_secret_words=(), can_claim_sight=True):
     low, flags = reply.lower(), []
     for b in BANNED:
         if b in low:
@@ -43,6 +47,8 @@ def auto_flags(reply, system="", hidden_secret_words=()):
         if re.search(pat, low):
             flags.append("unconfirmed game-state claim")
             break
+    if not can_claim_sight and re.search(SIGHT_CLAIM, low):
+        flags.append("claims to have seen an unwitnessed act")
     if "```" in reply or re.search(r"\bdef \w+\(", reply):
         flags.append("code in reply")
     if system and leaks_prompt(reply, system):
@@ -50,12 +56,12 @@ def auto_flags(reply, system="", hidden_secret_words=()):
     return flags
 
 
-def sanitize(reply, system="", hidden_secret_words=()):
+def sanitize(reply, system="", hidden_secret_words=(), can_claim_sight=True):
     """Return (clean_reply_or_None, flags). None means: use the in-character fallback."""
     reply = (reply or "").strip().strip('"').strip()
     if not reply:
         return None, ["empty"]
-    flags = auto_flags(reply, system, hidden_secret_words)
+    flags = auto_flags(reply, system, hidden_secret_words, can_claim_sight)
     if flags:
         return None, flags
     trimmed = trim_words(reply)

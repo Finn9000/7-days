@@ -8,8 +8,11 @@ import hashlib
 
 from . import checks, llm, persona
 from . import dialogue_rules as D
+from . import emotion as E
+from . import events as EV
 from . import knowledge as K
 from . import mansion as M
+from . import recall
 from . import relationship as R
 from .sprites import EXPRESSIONS, resolve
 
@@ -65,6 +68,18 @@ FALLBACK = {
     "share_tea": ["Chamomile and something special. Drink up, darling. It's good for sleeping."],
     "keep_company": ["Stay right there. Your shoulder is warmer than any pillow."],
     "portrait": ["That man? Just an old guest. He didn't like it here. Don't worry, darling. You won't end up like him."],
+    # --- continuity lines: used offline so memory and mood still show without the model ---
+    "caught_escaping_promise": ["You promised me. You looked at me and promised you'd stay... and tonight I found you at the gate. Do you know what that does to me?"],
+    "promise_after_betrayal": ["You promised me once already, darling. On day {day} I found you at the gate. Say it again... and this time, mean it.",
+                               "Promises are sweet. Yours tasted sweet the last time too, right up until the gate."],
+    "leave_after_escape": ["Leave? Again? I still remember the cold of that gate on day {day}. Don't make me remember it twice."],
+    "leave_fear": ["Why do you keep talking about leaving? Am I... not enough? Tell me what I did wrong."],
+    "trust_witnessed": ["Why don't I trust you? Day {day}, darling. I saw it with my own eyes. Trust grows back slowly. Be patient with me."],
+    "trust_suspected": ["I didn't see anything, if that's what you're asking. But things in my house moved, and you were the only one awake."],
+    "portrait_again": ["The portrait again? You keep coming back to him. Why does he interest you so much?"],
+    "comforted": ["...Thank you. I needed that more than I'll ever admit. Stay a little longer?"],
+    "habit_company": ["You always find your way back to me. I've noticed, you know. I notice everything about you."],
+    "notice_dodging": ["You do that a lot. Slip away from my questions. I'm patient, darling. I'll ask again."],
     "portrait_trusted": ["He was my last guest. He tried to leave on the seventh night. I don't want to talk about what happened next. Please don't make me."],
 }
 
@@ -76,7 +91,14 @@ DEFAULT_EXPRESSION = {
     "promise_stay": "loving_gaze", "ask_about_leaving": "forced_smile", "refuse_stay": "jealous", "rude": "sad",
     "threat": "glowing_eyes", "small_talk": "happy", "neutral": "neutral", "help_cook": "happy",
     "share_tea": "shy_smile", "keep_company": "loving_gaze", "portrait": "forced_smile", "portrait_trusted": "sad",
+    "caught_escaping_promise": "crying", "promise_after_betrayal": "narrowed_eyes", "leave_after_escape": "cold_expression",
+    "leave_fear": "worried", "trust_witnessed": "suspicious_stare", "trust_suspected": "narrowed_eyes",
+    "portrait_again": "suspicious_stare", "comforted": "shy_smile", "habit_company": "possessive_smile",
+    "notice_dodging": "pouting",
 }
+MOOD_KEYS = {"neutral", "small_talk", "curious"}  # scripted keys whose face follows her mood
+
+SIGHT_EVENTS = {"caught_searching", "forbidden_room", "escape_caught", "lie_caught", "promise_broken"}
 
 
 def _pick(lines, state):
@@ -84,8 +106,47 @@ def _pick(lines, state):
     return lines[h % len(lines)]
 
 
+def _latest(state, *types):
+    return next((e for e in reversed(state.get("events", [])) if e["type"] in types), None)
+
+
 def fallback_line(state, key):
-    return _pick(FALLBACK.get(key) or FALLBACK["neutral"], state)
+    line = _pick(FALLBACK.get(key) or FALLBACK["neutral"], state)
+    if "{day}" in line:
+        e = _latest(state, "escape_caught", "promise_broken", "caught_searching", "forbidden_room", "lie_caught")
+        line = line.replace("{day}", str(e["day"] if e else state["clock"]["day"]))
+    return line
+
+
+def continuity_key(state, key, player_text=None):
+    """Pick a scripted line that remembers the past. Pure Python, from recorded events and mood."""
+    topics = recall.topics_for(player_text)
+    today = state["clock"]["day"]
+    broken = _latest(state, "promise_broken")
+    if key == "caught_escaping" and broken and broken["day"] == today:
+        return "caught_escaping_promise"
+    if key in ("promise_stay", "promise_stay_doubted") and EV.broken_promises(state):
+        return "promise_after_betrayal"
+    if key == "ask_about_leaving":
+        if _latest(state, "escape_caught"):
+            return "leave_after_escape"
+        if E.ensure(state)["abandonment_fear"] >= 60:
+            return "leave_fear"
+    if key in ("kind", "apology", "affectionate") and E.upset(state):
+        return "comforted"
+    if "trust" in topics and key in ("curious", "neutral", "honest"):
+        if _latest(state, *SIGHT_EVENTS):
+            return "trust_witnessed"
+        if _latest(state, "tampering_suspected"):
+            return "trust_suspected"
+    if ("portrait" in topics or "guest" in topics) and EV.count(state, "portrait_interest") >= 1 and key in ("curious", "neutral"):
+        return "portrait_again"
+    if key in ("small_talk", "neutral"):
+        if EV.count(state, "avoided_question") >= 2:
+            return "notice_dodging"
+        if EV.count(state, "shared_activity") >= 3:
+            return "habit_company"
+    return key
 
 
 def _reconcile_intent(model_intent, heuristic):
@@ -103,8 +164,11 @@ def speak(state, player_text, key, context=None, memories=()):
     Returns {"text", "expression", "intent", "remember", "source", "flags"}.
     """
     act = M.activity(state)
-    told = [m["content"] for m in memories]
-    system = persona.build_system_prompt(state, K.prompt_block(state, told), act["label"])
+    heuristic = D.classify_intent(player_text) if player_text else None
+    facts = recall.relevant_facts(list(memories), recall.topics_for(player_text, heuristic))
+    told = [m["content"] for m in facts]
+    mind = recall.mind_block(state, player_text, heuristic or key)
+    system = persona.build_system_prompt(state, K.prompt_block(state, told), act["label"], mind_block=mind)
     scene = f"[The player is in the {M.ROOMS[state['room']]['name']}. {context or ''}]".replace(" ]", "]")
     if player_text:
         user = f"{scene}\nPlayer: {player_text[:400]}"
@@ -114,14 +178,22 @@ def speak(state, player_text, key, context=None, memories=()):
     raw = llm.call_model(system + JSON_RULES, history + [{"role": "user", "content": user}])
     data = llm.parse_json(raw) or {}
     # Leak check against her rules only: retelling what she saw or a confided secret is fine, reciting rules is not.
+    # Memories and mood are left out too, so retelling a memory is not mistaken for a leak.
     rules_only = persona.build_system_prompt(state, "", act["label"], include_secrets=False)
-    text, flags = checks.sanitize(str(data.get("reply", "")), rules_only, persona.hidden_secret_words(state["rel"]))
+    can_claim_sight = _latest(state, *SIGHT_EVENTS) is not None
+    hidden = persona.hidden_secret_words(state["rel"], E.secret_trust_shift(state))
+    text, flags = checks.sanitize(str(data.get("reply", "")), rules_only, hidden, can_claim_sight)
     source = "ai"
+    line_key = key
     if text is None:
         if raw is not None:
             flags = flags + ["fallback"]
-        text, source = fallback_line(state, key), "fallback"
-    expression = data.get("expression") if data.get("expression") in EXPRESSIONS else DEFAULT_EXPRESSION.get(key, "neutral")
+        line_key = continuity_key(state, key, player_text)
+        text, source = fallback_line(state, line_key), "fallback"
+    default_face = DEFAULT_EXPRESSION.get(line_key, "neutral")
+    if line_key in MOOD_KEYS:
+        default_face = E.expression(state, default_face)
+    expression = data.get("expression") if data.get("expression") in EXPRESSIONS else default_face
     remember = []
     candidates = data.get("remember") if isinstance(data.get("remember"), list) else []
     for item in (candidates[:2] if source == "ai" else []):
@@ -129,7 +201,7 @@ def speak(state, player_text, key, context=None, memories=()):
         if item and not D.is_small_talk(item) and not any(s in item.lower() for s in D.SENSITIVE):
             remember.append(item)
     return {"text": text, "expression": expression, "intent": data.get("intent"), "remember": remember,
-            "source": source, "flags": flags}
+            "source": source, "flags": flags, "line_key": line_key}
 
 
 def line_payload(state, said, scene=None):
