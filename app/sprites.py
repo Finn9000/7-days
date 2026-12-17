@@ -58,8 +58,12 @@ POSES = {
     "pacing": ("activity.waiting_hallway",),
     "seeking": ("activity.reaching_out",),
     "judgment": ("activity.takehand",),
-    "bathing": ("activity.showering", "activity.showering_done"),  # Mira-only place: never on stage
-    "garden": ("activity.gardening_1", "activity.gardening_2", "activity.standing_garden"),  # ditto
+    # The bath is private and Mira-only: she is never drawn there (not even the curtain silhouette,
+    # activity.showering, which no map in this file uses). showering_done (in her robe) is kept for a
+    # possible "just out of the bath" moment; see the Phase 2.5 report.
+    "bathing": (),
+    # The moon garden is Mira-only too, but it can be seen from the hallway window (GARDEN_VIEWS).
+    "garden": ("activity.gardening_1", "activity.gardening_2", "activity.standing_garden"),
     "inspecting": None,
     "sulking": None,
 }
@@ -79,6 +83,14 @@ ROOM_BACKGROUNDS = {
     "foyer": "background.front_gate",
 }
 PLACE_BACKGROUNDS = {"garden": "background.garden"}  # the moon garden: Mira's schedule only, never entered
+# Mira-only places the player can look at from a room, without entering: place -> {room: caption}.
+# Seeing her there gives nothing the "Mira is ..." line doesn't already say, and she cannot hear you.
+GARDEN_VIEWS = {"garden": {"hallway": {
+    "activity.gardening_1": "Mira kneels among the roses, humming as she waters them.",
+    "activity.gardening_2": "Mira waters the roses in the moon garden, smiling to herself.",
+    "activity.standing_garden": "Mira stands in the moon garden, watering can in hand, "
+                                "looking up at the house.",
+}}}
 
 # Ending key -> cinematic art, the lead-in scene(s) before it, and her face in the final line.
 # How each ending is staged (Mira_figma/src/EndingCinematic.tsx): "blood" is the kill cinematic and is
@@ -151,7 +163,16 @@ def _mira(kind, asset_id, label=None, expression=None, emotion=None):
 def stage_view(state, act, present, fresh):
     """The stage: the room's background and the single central image of Mira (or none)."""
     stage = {"background": background(state["room"]), "mira": None}
-    if state.get("ending") or not present:
+    if state.get("ending"):
+        return stage
+    if not present:
+        view = GARDEN_VIEWS.get(act.get("room"), {}).get(state.get("room"))
+        pose = pose_for(state, act) if view else None
+        if pose and pose in view and A.exists(pose) and background(act["room"]):
+            # A view out of the window: her place and her, at a distance. She can't see or hear you.
+            stage["background"] = background(act["room"])
+            stage["mira"] = _mira("glimpse", pose, act["label"])
+            stage["through"] = {"room": state["room"], "place": act["room"], "caption": view[pose]}
         return stage
     if act["asleep"]:
         stage["mira"] = _mira("asleep", pose_for(state, act) or "activity.sleeping", act["label"])

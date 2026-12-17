@@ -5,6 +5,7 @@
     "title": "Shattered Trust",
     "text": "The sweetness drains from her face. 'You never loved me at all.' The candles go out one by one, and the last thing you see is the silver in her hand.",
     "cause": "Mira's trust reached zero. She killed you.",
+    "presented": false,
     "art": {
       "id": "ending.failure_trust",
       "url": "/assets/7-days/endings/ending_failure_trust.png",
@@ -41,6 +42,7 @@
     "title": "Seventh Midnight",
     "text": "The clocks stop. Mira smiles as every lock turns at once. 'Seven days, darling. You had seven days.' There is nowhere left to run.",
     "cause": "Day 7 ended before you earned her heart. She killed you.",
+    "presented": false,
     "art": {
       "id": "ending.failure_judgment",
       "url": "/assets/7-days/endings/ending_failure_judgment.png",
@@ -77,6 +79,7 @@
     "title": "Never Leave",
     "text": "'You were going to leave me?' Her eyes spiral. The chain is cold around your wrist, and she kisses the lock. 'Now you can never get lost again.' You live. The gate never opens again.",
     "cause": "Her obsession could not let you go. You survive as her captive.",
+    "presented": false,
     "art": {
       "id": "ending.failure_obsession",
       "url": "/assets/7-days/endings/ending_failure_obsession.png",
@@ -113,6 +116,7 @@
     "title": "Forever, Together",
     "text": "Mira's hand is warm in yours. The house opens every door, except the one outside.",
     "cause": "You chose to stay. Trust and Affection endured.",
+    "presented": false,
     "art": {
       "id": "ending.devotion",
       "url": "/assets/7-days/endings/devotion_ending.png",
@@ -149,6 +153,7 @@
     "title": "The Open Gate",
     "text": "The chain falls away. Dawn breaks over the road beyond the iron fence, and you run until the mansion is only a shadow behind you.",
     "cause": "You escaped through the hidden route. But some promises follow.",
+    "presented": false,
     "art": {
       "id": "ending.escape",
       "url": "/assets/7-days/endings/ending_escape.png",
@@ -167,6 +172,7 @@
     "title": "The Last Goodbye",
     "text": "Mira unlocks the gate herself, tears on her lashes. She waves until you reach the road. 'Come back. Please.'",
     "cause": "She loved you enough to let you go.",
+    "presented": false,
     "art": {
       "id": "ending.mercy",
       "url": "/assets/7-days/endings/mercy_ending.png",

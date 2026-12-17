@@ -89,7 +89,7 @@ class FinishedSaveTests(unittest.TestCase):
             pid, sid = self.finished(key)
             # The menu button only changes the screen; reloading the save shows the same ending.
             main.SESSIONS.clear()
-            self.assertEqual(main.save_status(pid), {"exists": True, "ended": True})
+            self.assertEqual(main.save_status(pid), {"exists": True, "ended": True, "ending_presented": False})
             again = main.resume(main.Resume(player_id=pid))
             self.assertEqual(again["view"]["ending"]["key"], key)
             self.assertEqual(again["view"]["ending"]["title"], TITLES[key])
@@ -112,7 +112,7 @@ class FinishedSaveTests(unittest.TestCase):
         fresh = main.new_game(main.NewGame(player_id=pid, player_name="Dara"))
         self.assertNotEqual(fresh["session_id"], sid)
         self.assertIsNone(fresh["view"]["ending"])
-        self.assertEqual(main.save_status(pid), {"exists": True, "ended": False})
+        self.assertEqual(main.save_status(pid), {"exists": True, "ended": False, "ending_presented": False})
 
     def test_unknown_session_is_refused(self):
         with self.assertRaises(HTTPException):

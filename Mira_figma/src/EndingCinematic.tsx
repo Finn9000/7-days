@@ -3,6 +3,7 @@
 // final composition (illustration, title, narrative, Return to Main Menu).
 // Pure CSS/SVG; no animation library. Reduced motion skips the transition and shows a static final frame.
 import { useEffect, useRef, useState } from "react";
+import { audio, ENDING_CUE } from "./audio";
 import { figureStyle } from "./StageArt";
 import type { Ending, EndingPresentation, LeadIn } from "./api";
 
@@ -25,12 +26,6 @@ export const presentationOf = (e: Ending): EndingPresentation =>
 
 export function prefersReducedMotion() {
   return typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-}
-
-const seenKey = (storageKey: string) => `sevenDays.endingSeen.${storageKey}`;
-function alreadySeen(storageKey?: string) {
-  try { return !!storageKey && typeof sessionStorage !== "undefined" && sessionStorage.getItem(seenKey(storageKey)) === "1"; }
-  catch { return false; }
 }
 
 /** Irregular crimson stains that spread in from the screen edges. Stylised: no wounds, no anatomy. */
@@ -87,7 +82,7 @@ function ChainFx({ settled }: { settled: boolean }) {
   return (
     <div className={`ending-fx fx-chains${settled ? " settled" : ""}`} aria-hidden="true">
       <div className="fx-dark" />
-      <svg className="fx-chain" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+      <svg className="fx-chain" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet">
         <g transform="rotate(-14 800 450)">
           {links.map((i) => (
             <rect key={i} className="fx-link" x={-60 + i * 118} y={i % 2 ? 418 : 400} width={150} height={i % 2 ? 64 : 100} rx={i % 2 ? 32 : 50}
@@ -131,23 +126,25 @@ function LeadScene({ scene }: { scene: LeadIn }) {
 type Props = {
   ending: Ending;
   onExit: () => void;
-  /** Identifies this playthrough's ending so a reload or rerender never plays the cinematic twice. */
-  storageKey?: string;
-  /** Test hooks. In the game these come from the media query and the saved "seen" flag. */
+  /** Called once, when the final screen is first shown (the backend records it: ending.presented). */
+  onPresented?: () => void;
+  /** Test hooks. In the game these come from the media query, and from whether the ending was
+   * reached just now (play the cinematic) or loaded from a save (show the final screen). */
   reducedMotion?: boolean;
   startAt?: Phase;
 };
 
-export default function EndingCinematic({ ending, onExit, storageKey, reducedMotion, startAt }: Props) {
+export default function EndingCinematic({ ending, onExit, onPresented, reducedMotion, startAt }: Props) {
   const presentation = presentationOf(ending);
   const preset = PRESETS[presentation];
   const lead = ending.lead_in ?? [];
   const reduced = reducedMotion ?? prefersReducedMotion();
   // Decided once, on mount: rerenders never restart the sequence.
   const [phase, setPhase] = useState<Phase>(() =>
-    startAt ?? (alreadySeen(storageKey) ? "final" : lead.length ? "lead" : reduced ? "final" : "transition"));
+    startAt ?? (ending.presented ? "final" : lead.length ? "lead" : reduced ? "final" : "transition"));
   const [step, setStep] = useState(0);
   const settledOnMount = useRef(phase === "final");
+  const reported = useRef(false);
 
   useEffect(() => {
     if (phase !== "transition") return;
@@ -155,11 +152,33 @@ export default function EndingCinematic({ ending, onExit, storageKey, reducedMot
     return () => clearTimeout(t);
   }, [phase, preset.transitionMs]);
 
+  // The final illustration (2 to 3 MB) starts loading during the lead-in, so it is ready when the
+  // transition ends. Only this ending's art: nothing is fetched for the others.
   useEffect(() => {
-    if (phase === "final" && storageKey) {
-      try { sessionStorage.setItem(seenKey(storageKey), "1"); } catch { /* private mode: replay is harmless */ }
+    if (!ending.art || phase === "final" || typeof Image === "undefined") return;
+    const img = new Image();
+    img.decoding = "async";
+    img.src = ending.art.url;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // The ending's sound plays once, as the cinematic starts (never for a final screen loaded from a save).
+  const sounded = useRef(false);
+  useEffect(() => {
+    if (sounded.current || settledOnMount.current) return;
+    if (phase === "transition" || phase === "final") {
+      sounded.current = true;
+      audio.play(ENDING_CUE[presentation]);
+      audio.loop("music", ending.type === "failure" ? "music.ending_dark" : "music.ending_light");
     }
-  }, [phase, storageKey]);
+  }, [phase, presentation, ending.type]);
+
+  useEffect(() => {
+    if (phase === "final" && !reported.current) {
+      reported.current = true;
+      onPresented?.();
+    }
+  }, [phase, onPresented]);
 
   const advance = () => {
     if (step + 1 < lead.length) setStep(step + 1);
@@ -194,7 +213,7 @@ export default function EndingCinematic({ ending, onExit, storageKey, reducedMot
 
   return (
     <main {...common} className={`${cls} ending-screen${settledOnMount.current ? " revisit" : ""}`}>
-      {ending.art && <img className="ending-cg" src={ending.art.url} alt="" data-asset={ending.art.id} />}
+      {ending.art && <img className="ending-cg" src={ending.art.url} alt="" decoding="async" data-asset={ending.art.id} />}
       <Fx presentation={presentation} settled />
       <div className="ending-copy">
         <p className="ending-kicker">{preset.kicker}</p>

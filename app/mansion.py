@@ -181,6 +181,15 @@ def end(state, key):
     log(state, f"Ending reached: {title}.")
 
 
+def mark_ending_presented(state):
+    """The player has seen the ending's final screen. Presentation only: the ending itself was recorded
+    when it was reached (end()) and nothing here can change it."""
+    if not state.get("ending"):
+        return _result(False, "There is no ending to present.")
+    state["ending"]["presented"] = True
+    return _result(True, "")
+
+
 def ending_view(state):
     """The ending as the frontend shows it: always rebuilt from its exact key, so old saves get the
     current text and art."""
@@ -191,6 +200,7 @@ def ending_view(state):
     if key in ENDINGS:
         title, text, cause = ENDINGS[key]
         e = {**e, "type": ENDING_TYPE[key], "title": title, "text": text, "cause": cause}
+    e = {**e, "presented": bool(e.get("presented"))}
     return SP.ending_view(e, state.get("room"))
 
 

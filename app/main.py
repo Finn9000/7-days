@@ -137,6 +137,14 @@ def escape(sid: str):
     return _save(sid, e, game.escape(e["state"], e["player_id"]))
 
 
+@app.post("/api/game/{sid}/ending/presented")
+def ending_presented(sid: str):
+    """The ending cinematic reached its final screen. A reload after this goes to the title; before it,
+    a reload shows the final screen (never the cinematic again)."""
+    e = _session(sid)
+    return _save(sid, e, {**M.mark_ending_presented(e["state"]), "view": M.view(e["state"])})
+
+
 @app.get("/api/game/{sid}/memories")
 def memories(sid: str):
     e = _session(sid)
@@ -158,7 +166,8 @@ def save_status(player_id: str):
     """Lets the title screen decide whether Continue is available without a 404 for new players."""
     found = load_expedition(player_id.strip())
     valid = bool(found) and isinstance(found[1], dict) and "clock" in found[1]
-    return {"exists": valid, "ended": bool(valid and found[1].get("ending"))}
+    ending = found[1].get("ending") if valid else None
+    return {"exists": valid, "ended": bool(ending), "ending_presented": bool(ending and ending.get("presented"))}
 
 
 @app.delete("/api/save/{player_id}")

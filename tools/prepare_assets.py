@@ -4,7 +4,9 @@
     python tools/prepare_assets.py --check   only verify; exit 1 if anything is missing or wrong
 
 The originals in artsource_prototype/ are only ever read. Copies get lowercase snake_case
-names under Mira_figma/public/assets/7-days/. The PNGs are served as they are: a WebP trial
+names under Mira_figma/public/assets/7-days/. Three expression sprites are written as repaired
+copies instead (tools/clean_sprites.py: alpha only, colours untouched); the manifest records the
+original's hash and the copy's hash for each. The PNGs are served as they are: a WebP trial
 (recorded in tools/asset_audit.json) either lost colour detail (lossy) or saved too little
 (lossless, 20%) to be worth a second copy.
 
@@ -18,6 +20,9 @@ import shutil
 import struct
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import clean_sprites  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "artsource_prototype"
@@ -65,9 +70,15 @@ ENDINGS = {
 KNOWN_ISSUES = {
     "activities/cooking.png": "No real transparency: a grey checkerboard is painted into the image. "
                               "The game shows prepare_cook.png for cooking instead.",
-    "expressions/mira_playful.png": "Grey specks of the old background remain between the dress frills.",
-    "expressions/mira_shocked.png": "White specks of the old background remain at the hem and boots.",
-    "expressions/mira_disappointed.png": "White specks of the old background remain at the hem and sleeves.",
+}
+# Repaired copies (tools/clean_sprites.py): alpha restored in keyed-out dress shadows, colours untouched.
+CLEANED_NOTES = {
+    "expressions/mira_playful.png": "Repaired copy: keyed-out dress shadows restored. A few openings under the "
+                                    "skirt and at the waist stay transparent: their stored colour is black, so "
+                                    "they cannot be told apart from the old background. An artist touch-up would finish them.",
+    "expressions/mira_shocked.png": "Repaired copy: keyed-out dress shadows restored.",
+    "expressions/mira_disappointed.png": "Repaired copy: keyed-out dress shadows restored. A few hairline gaps "
+                                         "at the hem remain.",
 }
 
 
@@ -111,15 +122,37 @@ def load_audit():
     return {}
 
 
+def load_manifest():
+    if MANIFEST.exists():
+        return json.loads(MANIFEST.read_text(encoding="utf-8")).get("assets", {})
+    return {}
+
+
 def build(check_only=False):
     audit = load_audit()
+    previous = {e.get("src"): e for e in load_manifest().values()}
     problems, copied, assets = [], [], {}
     for aid, cat, src, rel, layout, scale in plan():
         dest = DEST / rel
         if not src.is_file():
             problems.append(f"missing source: {src.relative_to(ROOT)}")
             continue
-        if not check_only and (not dest.is_file() or sha(dest) != sha(src)):
+        cleaned = None
+        if rel in clean_sprites.TARGETS:
+            # A repaired derivative: rebuild it only when the original changed or the copy was altered.
+            old = (previous.get(f"{URL_BASE}/{rel}") or {}).get("cleaned") or {}
+            fresh = dest.is_file() and old.get("source_sha256") == sha(src) and old.get("sha256") == sha(dest)
+            if not fresh:
+                if check_only:
+                    problems.append(f"repaired copy out of date: {rel}")
+                else:
+                    counts = clean_sprites.clean(src, dest)
+                    copied.append(rel)
+                    old = {"counts": counts}
+            if dest.is_file():
+                cleaned = {"method": "tools/clean_sprites.py", "source_sha256": sha(src), "sha256": sha(dest),
+                           "counts": old.get("counts")}
+        elif not check_only and (not dest.is_file() or sha(dest) != sha(src)):
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(src, dest)
             copied.append(rel)
@@ -134,6 +167,9 @@ def build(check_only=False):
         entry["transparent_share"] = a.get("clear")
         if rel in KNOWN_ISSUES:
             entry["note"] = KNOWN_ISSUES[rel]
+        if cleaned:
+            entry["cleaned"] = cleaned
+            entry["note"] = CLEANED_NOTES[rel]
         if cat in ("expression", "activity", "ending_scene") and not (alpha and (a.get("clear") or 0) > 0.05):
             entry.setdefault("note", "Character art without real transparency.")
             entry["usable"] = False

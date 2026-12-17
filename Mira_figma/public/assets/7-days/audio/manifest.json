@@ -1,0 +1,5 @@
+{
+ "version": 1,
+ "note": "List installed sound files here (path relative to this folder, with licence and source). See src/audio.ts for the cue names and expected paths.",
+ "files": {}
+}

@@ -63,8 +63,13 @@ class AssetIntegrityTests(unittest.TestCase):
             self.assertTrue(copy_path.is_file(), aid)
             self.assertTrue(original.is_file(), f"original missing for {aid}")
             self.assertEqual(copy_path.stat().st_size, e["bytes"], aid)
-            self.assertEqual(hashlib.sha256(copy_path.read_bytes()).digest(),
-                             hashlib.sha256(original.read_bytes()).digest(), aid)
+            if "cleaned" in e:  # a repaired derivative: tests/test_sprite_cleanup.py checks it pixel by pixel
+                self.assertEqual(hashlib.sha256(copy_path.read_bytes()).hexdigest(), e["cleaned"]["sha256"], aid)
+                self.assertEqual(hashlib.sha256(original.read_bytes()).hexdigest(),
+                                 e["cleaned"]["source_sha256"], aid)
+            else:
+                self.assertEqual(hashlib.sha256(copy_path.read_bytes()).digest(),
+                                 hashlib.sha256(original.read_bytes()).digest(), aid)
             self.assertEqual(png_info(copy_path)[:2], (e["width"], e["height"]), aid)
 
     def test_sprites_are_transparent_and_backgrounds_are_not_sprites(self):

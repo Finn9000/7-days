@@ -11,8 +11,10 @@ type Layer = { key: number; img: StageImage; src: string; leaving: boolean };
 function preload(img: StageImage): Promise<string | null> {
   const tryLoad = (src: string) => new Promise<boolean>((ok) => {
     const probe = new Image();
-    probe.onload = () => ok(true);
+    probe.decoding = "async";
     probe.onerror = () => ok(false);
+    // Decode off the main thread before the cross-fade starts, so the swap never stutters.
+    probe.onload = () => { (probe.decode ? probe.decode() : Promise.resolve()).then(() => ok(true), () => ok(true)); };
     probe.src = src;
   });
   return tryLoad(img.url).then((ok) => {
@@ -53,9 +55,10 @@ export function RoomBackdrop({ image }: { image: StageImage | null }) {
   return (
     <div className="room-backdrop" aria-hidden="true">
       {layers.map((l) => (
-        <img key={l.key} className={`room-bg ${l.leaving ? "leaving" : "entering"}`} src={l.src} alt=""
+        <img key={l.key} className={`room-bg ${l.leaving ? "leaving" : "entering"}`} src={l.src} alt="" decoding="async"
           data-asset={l.img.id} />
       ))}
+      <div className="room-light" />
       <div className="room-shade" />
     </div>
   );
@@ -75,7 +78,7 @@ export function CentralMira({ image, label }: { image: StageImage | null; label?
         <div key={l.key} className={`mira-figure layout-${l.img.layout} ${l.leaving ? "leaving" : "entering"}`}
           style={figureStyle(l.img)}>
           <div className="mira-aura" />
-          <img className="mira-sprite" src={l.src} alt="" data-asset={l.img.id} />
+          <img className="mira-sprite" src={l.src} alt="" decoding="async" data-asset={l.img.id} />
         </div>
       ))}
     </div>

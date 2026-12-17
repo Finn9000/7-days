@@ -1,6 +1,7 @@
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { CentralMira, RoomBackdrop } from "./StageArt";
 import EndingCinematic from "./EndingCinematic";
+import { audio, ambienceFor } from "./audio";
 import { api, existingPlayerId, playerId, type ActionResult, type GameView, type Memory, type Mood, type Stats } from "./api";
 
 type Panel = "none" | "status" | "explore" | "inventory" | "countdown" | "mind";
@@ -69,6 +70,25 @@ export default function App() {
   const [ai, setAi] = useState("connecting…");
   const [hasSave, setHasSave] = useState(false);
   const [memories, setMemories] = useState<Memory[]>([]);
+  const endingLive = useRef(false);
+
+  // Audio (silent until sound files are installed; see src/audio.ts). Loops change only when the
+  // cue changes, so rerenders never restart them.
+  const [soundReady, setSoundReady] = useState(false);
+  const [soundSettings, setSoundSettings] = useState(audio.settings);
+  useEffect(() => {
+    audio.init();
+    const off = audio.subscribe(() => { setSoundReady(audio.hasSound); setSoundSettings(audio.settings); });
+    const click = (e: MouseEvent) => { if ((e.target as Element | null)?.closest?.("button:not(:disabled)")) audio.play("ui.click"); };
+    document.addEventListener("click", click, true); // capture: before React disables a busy button
+    return () => { off(); document.removeEventListener("click", click, true); };
+  }, []);
+  const inGame = screen === "game" && !!view && !view.ending;
+  const ambience = inGame ? ambienceFor(view?.stage?.through?.place ? view.room.id : view?.room.id, view?.clock.phase) : null;
+  useEffect(() => { audio.loop("ambience", ambience); }, [ambience]);
+  useEffect(() => { if (!view?.ending) audio.loop("music", screen === "menu" ? "music.title" : "music.days"); }, [screen, view?.ending]);
+  const spoke = view?.last_line ? `${view.last_line.action ?? ""}:${view.mira_spoke}` : null;
+  useEffect(() => { if (spoke && inGame) audio.play(view?.mira_spoke ? "voice.mira" : "voice.narration"); }, [spoke]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!toast) return;
@@ -82,10 +102,19 @@ export default function App() {
       .catch(() => setAi("backend offline"));
     // Only ask about a save if this browser has played before; a 200 status check replaces the old 404 probe.
     const known = existingPlayerId();
-    if (known) api.saveStatus(known).then((st) => setHasSave(st.exists && !st.ended)).catch(() => setHasSave(false));
+    if (known) api.saveStatus(known).then((st) => {
+      setHasSave(st.exists && !st.ended);
+      // Reloaded before the ending's final screen was shown: go straight to that screen (no replay).
+      if (st.ended && !st.ending_presented) api.resume(known).then((r) => {
+        setSid(r.session_id); localStorage.setItem("sevenDays.session", r.session_id);
+        setView(r.view); setScreen("game");
+      }).catch(() => undefined);
+    }).catch(() => setHasSave(false));
   }, []);
 
   function accept(result: ActionResult) {
+    // An ending that appears as the result of an action plays its cinematic; one loaded from a save doesn't.
+    endingLive.current = !!result.view.ending && !view?.ending && !!view;
     setSid(result.session_id);
     localStorage.setItem("sevenDays.session", result.session_id);
     setView(result.view);
@@ -148,6 +177,15 @@ export default function App() {
             <button onClick={begin} className="primary-menu" disabled={busy}>{busy ? "Waking…" : "Begin"}</button>
             <button onClick={continueGame} disabled={!hasSave || busy}>Continue</button>
           </nav>
+          {soundReady && (
+            <div className="sound-settings" aria-label="Sound">
+              <button onClick={() => audio.update({ muted: !soundSettings.muted })} aria-pressed={soundSettings.muted}>
+                {soundSettings.muted ? "Sound off" : "Sound on"}</button>
+              <label>Volume <input type="range" min={0} max={1} step={0.05} value={soundSettings.master}
+                onChange={(e) => audio.update({ master: Number(e.target.value) })} /></label>
+              <label><input type="checkbox" checked={soundSettings.gentle} onChange={(e) => audio.update({ gentle: e.target.checked })} /> Gentle sound</label>
+            </div>
+          )}
           {toast && <p className="menu-error">{toast}</p>}
           <p className="content-note">Contains themes of psychological horror and obsession</p>
         </div>
@@ -160,8 +198,11 @@ export default function App() {
   if (view.ending) {
     // Back to the title: the save keeps its ending (nothing is written), and Continue stays disabled
     // because the save is finished. Only Begin starts another playthrough.
-    return <EndingCinematic key={view.ending.key} ending={view.ending} storageKey={`${sid ?? "local"}:${view.ending.key}`}
-      onExit={() => { setScreen("menu"); setHasSave(false); setView(null); }} />;
+    // Reached just now: play the cinematic. Loaded from a save (a reload mid-cinematic): final screen only.
+    const ending = view.ending;
+    return <EndingCinematic key={ending.key} ending={ending} startAt={endingLive.current ? undefined : "final"}
+      onPresented={() => { if (sid && !ending.presented) api.endingPresented(sid).catch(() => undefined); }}
+      onExit={() => { endingLive.current = false; setScreen("menu"); setHasSave(false); setView(null); }} />;
   }
 
   const v = view;
@@ -191,6 +232,9 @@ export default function App() {
         <RoomBackdrop image={v.stage?.background ?? null} />
         <div className="room-label"><span>現在地</span>{v.room.name}</div>
         <CentralMira image={panel === "none" ? stageMira : null} label={stageMira ? `Mira, ${v.mira.label}` : undefined} />
+        {panel === "none" && v.stage?.through && (
+          <div className="through-window" role="note"><span>Through the {v.room.name.toLowerCase()} window</span>{v.stage.through.caption}</div>
+        )}
         {panel === "none" && !stageMira && (
           <div className="mira-away">
             <p>Mira is {v.mira.label}.</p>

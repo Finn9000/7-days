@@ -623,10 +623,20 @@
    "height": 1920,
    "alpha": true,
    "src": "/assets/7-days/expressions/mira_disappointed.png",
-   "bytes": 1894103,
+   "bytes": 1889350,
    "source": "artsource_prototype/mira_disappointed.png",
    "transparent_share": 0.5289,
-   "note": "White specks of the old background remain at the hem and sleeves.",
+   "cleaned": {
+    "method": "tools/clean_sprites.py",
+    "source_sha256": "e3e5688df2a42114df91845764b11505ab832ea2c0a6d834df3cba0c31eceaf1",
+    "sha256": "ca818149482b700525c53c719c205b431f5be33e49fc06fe7e947430e8dd91fa",
+    "counts": {
+     "holes": 55941,
+     "fringe": 19639,
+     "pinholes": 5004
+    }
+   },
+   "note": "Repaired copy: keyed-out dress shadows restored. A few hairline gaps at the hem remain.",
    "usable": true
   },
   "expression.disgusted": {
@@ -741,10 +751,20 @@
    "height": 1942,
    "alpha": true,
    "src": "/assets/7-days/expressions/mira_playful.png",
-   "bytes": 1758497,
+   "bytes": 1780171,
    "source": "artsource_prototype/mira_playful.png",
    "transparent_share": 0.6097,
-   "note": "Grey specks of the old background remain between the dress frills.",
+   "cleaned": {
+    "method": "tools/clean_sprites.py",
+    "source_sha256": "146140f68bbc404f21a400f313d719625ec8767445a7e42126fa71530bbd7eba",
+    "sha256": "d50f9c9204f0f3adbc5d0b75a6c11dae882566455f5ef9a715be8fe9e91f965f",
+    "counts": {
+     "holes": 150755,
+     "fringe": 15130,
+     "pinholes": 2633
+    }
+   },
+   "note": "Repaired copy: keyed-out dress shadows restored. A few openings under the skirt and at the waist stay transparent: their stored colour is black, so they cannot be told apart from the old background. An artist touch-up would finish them.",
    "usable": true
   },
   "expression.possessive": {
@@ -820,10 +840,20 @@
    "height": 1920,
    "alpha": true,
    "src": "/assets/7-days/expressions/mira_shocked.png",
-   "bytes": 1779629,
+   "bytes": 1836262,
    "source": "artsource_prototype/mira_shocked.png",
    "transparent_share": 0.5372,
-   "note": "White specks of the old background remain at the hem and boots.",
+   "cleaned": {
+    "method": "tools/clean_sprites.py",
+    "source_sha256": "e2acc855987a09aa8e560df106f88873f7126f031025bec01abd2fd0a78f10c3",
+    "sha256": "2bbdd6900a905f6423fa4155e728a5c5cb2703ce342120903d4bbec821eef782",
+    "counts": {
+     "holes": 66731,
+     "fringe": 0,
+     "pinholes": 5304
+    }
+   },
+   "note": "Repaired copy: keyed-out dress shadows restored.",
    "usable": true
   },
   "expression.shy": {

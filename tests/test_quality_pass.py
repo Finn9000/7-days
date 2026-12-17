@@ -162,9 +162,9 @@ class SaveResumeAndMemoryTests(unittest.TestCase):
 
     def test_save_status_has_no_404_for_new_players(self):
         from app import main
-        self.assertEqual(main.save_status("never-played"), {"exists": False, "ended": False})
+        self.assertEqual(main.save_status("never-played"), {"exists": False, "ended": False, "ending_presented": False})
         main.new_game(main.NewGame(player_id="status-player", player_name="Dara"))
-        self.assertEqual(main.save_status("status-player"), {"exists": True, "ended": False})
+        self.assertEqual(main.save_status("status-player"), {"exists": True, "ended": False, "ending_presented": False})
 
     def test_unknown_session_is_404(self):
         from app import main

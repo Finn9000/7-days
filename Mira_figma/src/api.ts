@@ -10,6 +10,8 @@ export type RoomView = {
 export type Line = {
   speaker: string; text: string; expression: string; mood: Mood; emotion?: string | null; scene?: string | null;
   portrait?: string | null; source: string; initiated?: boolean;
+  /** The game action this line belongs to (fresh when it equals the current one). */
+  action?: number;
 };
 /** One image chosen and validated by the backend (ids and paths come from the art manifest). */
 export type StageImage = {
@@ -17,9 +19,11 @@ export type StageImage = {
   scale: number; width: number; height: number; fallback?: string;
 };
 export type StageMira = StageImage & {
-  kind: "expression" | "activity" | "scene" | "asleep"; label?: string | null; expression?: string | null; emotion?: string | null;
+  kind: "expression" | "activity" | "scene" | "asleep" | "glimpse"; label?: string | null; expression?: string | null; emotion?: string | null;
 };
-export type Stage = { background: StageImage | null; mira: StageMira | null };
+/** Seen from the player's room without entering (the moon garden from the hallway window). */
+export type StageThrough = { room: string; place: string; caption: string };
+export type Stage = { background: StageImage | null; mira: StageMira | null; through?: StageThrough };
 export type LeadIn = StageImage & { text: string; background?: StageImage | null };
 export type KnowledgeEntry = { fact: string; day: number; phase: string; tag?: string | null };
 export type MiraMoment = { id: number; type: string; day: number; phase: string; source: string; status?: string | null; text: string };
@@ -29,6 +33,8 @@ export type Ending = {
   type: "escape" | "devotion" | "failure"; key: EndingKey; title: string; text: string; cause: string;
   outcome: "death" | "captivity" | "freedom" | "together" | null; art: StageImage | null; lead_in: LeadIn[];
   presentation: EndingPresentation | null;
+  /** The final screen has been shown once (a reload then goes to the title). */
+  presented: boolean;
 };
 
 export type GameView = {
@@ -76,7 +82,8 @@ async function request<T>(path: string, method = "GET", body?: unknown): Promise
 export const api = {
   health: () => request<{ ok: boolean; ai: { provider: string; model: string | null; last_error: string | null } }>("/health"),
   newGame: (player_id: string, player_name: string) => request<ActionResult>("/game/new", "POST", { player_id, player_name }),
-  saveStatus: (player_id: string) => request<{ exists: boolean; ended: boolean }>(`/save/${encodeURIComponent(player_id)}`),
+  saveStatus: (player_id: string) => request<{ exists: boolean; ended: boolean; ending_presented: boolean }>(`/save/${encodeURIComponent(player_id)}`),
+  endingPresented: (sid: string) => request<ActionResult>(`/game/${sid}/ending/presented`, "POST"),
   resume: (player_id: string) => request<ActionResult>("/game/resume", "POST", { player_id }),
   talk: (sid: string, text: string) => request<ActionResult>(`/game/${sid}/talk`, "POST", { text }),
   choice: (sid: string, choice_id: string) => request<ActionResult>(`/game/${sid}/choice`, "POST", { choice_id }),
