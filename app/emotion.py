@@ -70,13 +70,6 @@ HINTS = {
     "curiosity": "She studies you with interest.",
 }
 
-# Expression used when a scripted line has no expression of its own.
-EXPRESSION_FOR = {
-    "abandonment_fear": "worried", "frustration": "cold_expression", "possessiveness": "possessive_smile",
-    "loneliness": "sad", "jealousy": "jealous", "happiness": "smiling", "calm": "shy_smile", "curiosity": "curious",
-}
-
-
 def _clamp(v):
     return max(0, min(100, int(round(v))))
 
@@ -154,8 +147,9 @@ def hint(state):
 
 
 def expression(state, default="neutral"):
-    d = dominant(state)
-    return EXPRESSION_FOR.get(d, default) if d else default
+    """Her resting face from these feelings (the mapping lives in app/emotion_map.py)."""
+    from . import emotion_map  # local import: emotion_map builds on this module
+    return emotion_map.resting(state)[1] if dominant(state) else default
 
 
 def upset(state):

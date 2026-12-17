@@ -6,7 +6,7 @@ from . import knowledge as K
 from . import mansion as M
 from . import mira_ai
 from .memory import get_long_memories, save_long_memory
-from .sprites import SCENES
+from . import sprites as SP
 
 OPENING = ("You're awake! You were talking in your sleep again... You said my name. "
            "I'm Mira. I found you in the woods, half-frozen, so I brought you home. You're safe now, darling.")
@@ -15,8 +15,8 @@ OPENING = ("You're awake! You were talking in your sleep again... You said my na
 def new_game(player_id, player_name, seed=None):
     # Each playthrough has its own memory scope (state["run_id"]). Earlier runs' memories are kept, never recalled.
     state = M.new_game(player_name, seed=seed)
-    state["last_line"] = {"speaker": "Mira", "text": OPENING, "expression": "happy", "mood": "happy",
-                          "portrait": SCENES["following"], "source": "script"}
+    state["last_line"] = mira_ai.line_payload(state, {"text": OPENING, "expression": "happy", "emotion": "joy",
+                                                      "source": "script"})
     state["history"] = [{"role": "assistant", "content": OPENING}]
     return state
 
@@ -65,7 +65,7 @@ def _finish(state, player_id, result, initiate=False):
     state["action"] = state.get("action", 0)
     pending = state.pop("pending_mira_event", None)
     if pending:
-        _mira_says(state, player_id, pending, scene="ultimatum" if pending == "ultimatum" else None,
+        _mira_says(state, player_id, pending, scene={"ultimatum": "ultimatum", "judgment_pass": "judgment"}.get(pending),
                    context={"ultimatum": "At dinner you just announced the seven-day ultimatum to the player.",
                             "judgment_pass": "The seventh midnight has come and the player passed your judgment. Ask if they will stay."}[pending])
     elif result.get("mira_event") in ("caught_searching", "caught_escaping", "forbidden_blocked", "forbidden_entered"):
@@ -73,9 +73,13 @@ def _finish(state, player_id, result, initiate=False):
     if initiate and result.get("ok"):
         _maybe_initiate(state, player_id)
     if state["ending"]:
+        # The final line is chosen by the exact ending key: six endings, six presentations.
         e = state["ending"]
-        state["last_line"] = {"speaker": "Mira", "text": e["text"], "expression": "ending", "mood": "obsessive",
-                              "portrait": SCENES.get(f"ending_{e['type']}"), "source": "script",
+        art = SP.ENDING_ART.get(e["key"], {})
+        face = art.get("expression")
+        line = mira_ai.line_payload(state, {"text": e["text"], "expression": face or "neutral",
+                                            "emotion": None, "source": "script"})
+        state["last_line"] = {**line, "speaker": "Mira" if face else "Narrator", "ending": e["key"],
                               "action": state["action"] + 1}
     parts = [result.get("message") or ""] + list(result.get("events") or [])
     state["narration"] = " ".join(p for p in parts if p).strip() or None

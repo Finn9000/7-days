@@ -12,7 +12,7 @@ from . import emotion as E
 from . import events as EV
 from . import knowledge as K
 from . import relationship as R
-from .sprites import SCENES
+from . import sprites as SP
 
 PHASES = ["morning", "afternoon", "evening", "night"]
 PHASE_START_HOUR = {"morning": 8, "afternoon": 13, "evening": 18, "night": 22}
@@ -61,20 +61,36 @@ ROOM_ITEMS = {
     "foyer": [],
 }
 
+# key -> (title, text, cause). Six distinct endings; only failure_trust and failure_judgment kill the player.
 ENDINGS = {
-    "escape": ("THE OPEN GATE", "Dawn breaks beyond the iron fence. Behind you, the mansion sighs your name.",
-               "You escaped. But some promises follow."),
-    "escape_blessing": ("THE OPEN GATE", "Mira unlocks the gate herself, tears on her lashes. 'Come back. Please.'",
+    "escape": ("The Open Gate",
+               "The chain falls away. Dawn breaks over the road beyond the iron fence, and you run until the "
+               "mansion is only a shadow behind you.",
+               "You escaped through the hidden route. But some promises follow."),
+    "escape_blessing": ("The Last Goodbye",
+                        "Mira unlocks the gate herself, tears on her lashes. She waves until you reach the road. "
+                        "'Come back. Please.'",
                         "She loved you enough to let you go."),
-    "devotion": ("FOREVER, TOGETHER", "Mira's hand is warm in yours. The house opens every door, except the one outside.",
-                 "Trust and Affection endured."),
-    "failure_trust": ("SHATTERED TRUST", "The sweetness drains from her face. The candles go out, one by one.",
-                      "Mira's trust reached zero."),
-    "failure_judgment": ("SEVENTH MIDNIGHT", "The clocks stop. Mira smiles as every lock turns at once.",
-                         "You did not earn her heart in time."),
-    "failure_obsession": ("NEVER LEAVE", "'You were going to leave me?' Her eyes spiral. The gate never opens again.",
-                          "Her obsession could not let you go."),
+    "devotion": ("Forever, Together",
+                 "Mira's hand is warm in yours. The house opens every door, except the one outside.",
+                 "You chose to stay. Trust and Affection endured."),
+    "failure_trust": ("Shattered Trust",
+                      "The sweetness drains from her face. 'You never loved me at all.' The candles go out one by "
+                      "one, and the last thing you see is the silver in her hand.",
+                      "Mira's trust reached zero. She killed you."),
+    "failure_judgment": ("Seventh Midnight",
+                         "The clocks stop. Mira smiles as every lock turns at once. 'Seven days, darling. You had "
+                         "seven days.' There is nowhere left to run.",
+                         "Day 7 ended before you earned her heart. She killed you."),
+    "failure_obsession": ("Never Leave",
+                          "'You were going to leave me?' Her eyes spiral. The chain is cold around your wrist, and "
+                          "she kisses the lock. 'Now you can never get lost again.' You live. The gate never opens "
+                          "again.",
+                          "Her obsession could not let you go. You survive as her captive."),
 }
+ENDING_TYPE = {"escape": "escape", "escape_blessing": "escape", "devotion": "devotion",
+               "failure_trust": "failure", "failure_judgment": "failure", "failure_obsession": "failure"}
+
 
 # Structured dialogue choices: id -> (text, event, condition)
 def _has(state, item):
@@ -112,7 +128,7 @@ FINAL_CHOICES = [("stay_forever", "Take her hand. Stay with Mira forever."),
 def new_game(player_name="Guest", seed=None):
     seed = seed if seed is not None else random.randrange(1, 10**9)
     state = {
-        "version": 1, "schema": 2, "run_id": uuid.uuid4().hex, "seed": seed, "player_name": (player_name or "Guest").strip()[:24] or "Guest",
+        "version": 1, "schema": 3, "run_id": uuid.uuid4().hex, "seed": seed, "player_name": (player_name or "Guest").strip()[:24] or "Guest",
         "clock": {"day": 0, "phase": "evening", "tick": 0, "total_ticks": 0},
         "ultimatum_active": False,
         "room": "bedroom",
@@ -156,11 +172,26 @@ def apply(state, event):
 
 
 def end(state, key):
+    """Reach an ending. The first ending reached is final: nothing can replace it."""
+    if state.get("ending"):
+        return
     title, text, cause = ENDINGS[key]
-    kind = key.split("_")[0]
-    state["ending"] = {"type": kind, "key": key, "title": title, "text": text, "cause": cause}
+    state["ending"] = {"type": ENDING_TYPE[key], "key": key, "title": title, "text": text, "cause": cause}
     state["awaiting_final"] = False
     log(state, f"Ending reached: {title}.")
+
+
+def ending_view(state):
+    """The ending as the frontend shows it: always rebuilt from its exact key, so old saves get the
+    current text and art."""
+    e = state.get("ending")
+    if not e:
+        return None
+    key = e.get("key")
+    if key in ENDINGS:
+        title, text, cause = ENDINGS[key]
+        e = {**e, "type": ENDING_TYPE[key], "title": title, "text": text, "cause": cause}
+    return SP.ending_view(e, state.get("room"))
 
 
 def time_label(state):
@@ -522,6 +553,8 @@ def choose(state, choice_id):
         scene = "cook_together"
     elif event == "keep_company":
         scene = "company"
+    elif event == "promise_stay":
+        scene = "embrace"  # presentation only: she hugs you when you promise
     context = {"ask_portrait": "The player found the family portrait and is asking about the man in it."}.get(cid)
     if cid in DL.CONFIDES:
         context = DL.CONFIDES[cid]["context"]
@@ -644,6 +677,8 @@ def room_view(state, room_id):
 
 def view(state):
     a = activity(state)
+    fresh = (state.get("last_line") or {}).get("action", 0) == state.get("action", 0)
+    present = mira_present(state)
     c = state["clock"]
     mroom = mira_room(state)
     where = ROOMS[mroom]["name"] if mroom in ROOMS else MIRA_ONLY_PLACES.get(mroom, "somewhere in the house")
@@ -657,9 +692,11 @@ def view(state):
         "stats": dict(state["rel"]),
         "relationship": {"level": R.level(state["rel"]), "mood": R.mood_label(state["rel"]),
                          "devotion_met": R.devotion_met(state["rel"]), "threshold": R.DEVOTION_THRESHOLD},
-        "mira": {"activity": a["id"], "label": a["label"], "location": where, "present": mira_present(state),
-                 "awake": not a["asleep"], "can_talk": mira_can_see(state), "scene": SCENES.get(a["id"]),
-                 "feeling": E.hint(state) if mira_present(state) and not a["asleep"] else None},
+        "mira": {"activity": a["id"], "label": a["label"], "location": where, "present": present,
+                 "awake": not a["asleep"], "can_talk": mira_can_see(state), "scene": SP.pose_for(state, a),
+                 "feeling": E.hint(state) if present and not a["asleep"] else None},
+        # What to draw: the room's background and the single central Mira (Python decides; see sprites.py).
+        "stage": SP.stage_view(state, a, present, fresh),
         "inventory": [{"id": i, **ITEMS[i]} for i in state["inventory"]],
         "choices": available_choices(state),
         "escape": escape_outlook(state),
@@ -668,8 +705,8 @@ def view(state):
         "narration": state.get("narration"),
         "last_line": state.get("last_line"),
         "log": state["log"][-8:],
-        "ending": state["ending"],
+        "ending": ending_view(state),
         "awaiting_final": state["awaiting_final"],
         # True when Mira's line belongs to the latest action (or is the scripted opening).
-        "mira_spoke": (state.get("last_line") or {}).get("action", 0) == state.get("action", 0),
+        "mira_spoke": fresh,
     }

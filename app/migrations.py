@@ -12,7 +12,7 @@ from datetime import datetime
 from pathlib import Path
 
 DB_SCHEMA_VERSION = 2
-STATE_SCHEMA_VERSION = 2
+STATE_SCHEMA_VERSION = 3
 LEGACY_RUN = "legacy"  # memories saved before playthroughs had their own scope
 
 
@@ -86,6 +86,8 @@ def migrate_state(state):
 
     Version 1 saves get: a playthrough id (their existing memories are the 'legacy' scope),
     an emotion state, and an event memory rebuilt from what Mira already knew.
+    Version 2 saves get: their last line's expression renamed to the new art's ids (the old
+    sprite-sheet paths are replaced by the new image). Nothing else in the save changes.
     """
     from . import emotion, events  # local import: these modules import nothing from here
 
@@ -93,6 +95,7 @@ def migrate_state(state):
         return state
     if state.get("schema", 1) >= STATE_SCHEMA_VERSION and "events" in state and "emotion" in state:
         return state
+    _migrate_art(state)
     state.setdefault("run_id", LEGACY_RUN if state.get("schema", 1) < 2 else uuid.uuid4().hex)
     state.setdefault("flags", {})
     state["flags"].setdefault("dodges", {})
@@ -103,3 +106,16 @@ def migrate_state(state):
         events.backfill_from_knowledge(state)
     state["schema"] = STATE_SCHEMA_VERSION
     return state
+
+
+def _migrate_art(state):
+    """v3: the new art has its own expression ids. Map the saved line's face; keep everything else."""
+    from . import sprites  # local import: sprites reads the art manifest
+    line = state.get("last_line")
+    if isinstance(line, dict):
+        face = sprites.normalize(line.get("expression")) or "neutral"
+        img = sprites.expression_image(face)
+        line["expression"] = face
+        line["mood"] = sprites.mood_of(face)
+        line["portrait"] = img["url"] if img else None
+        line.setdefault("scene", None)

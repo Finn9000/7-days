@@ -359,7 +359,7 @@ class EmotionBehaviourTests(ServiceCase):
         with offline():
             out = game.talk(self.s, self.pid, "The soup smells nice.")
         self.assertIn("imagining you gone", out["view"]["last_line"]["text"])
-        self.assertEqual(out["view"]["last_line"]["expression"], "worried")
+        self.assertEqual(out["view"]["last_line"]["expression"], "scared")  # was "worried": fear at 75 is high
 
     def test_feelings_follow_events_deterministically(self):
         def play(seed):

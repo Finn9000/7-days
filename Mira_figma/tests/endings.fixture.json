@@ -1,0 +1,200 @@
+{
+  "failure_trust": {
+    "type": "failure",
+    "key": "failure_trust",
+    "title": "Shattered Trust",
+    "text": "The sweetness drains from her face. 'You never loved me at all.' The candles go out one by one, and the last thing you see is the silver in her hand.",
+    "cause": "Mira's trust reached zero. She killed you.",
+    "art": {
+      "id": "ending.failure_trust",
+      "url": "/assets/7-days/endings/ending_failure_trust.png",
+      "layout": "fullframe",
+      "scale": 1.0,
+      "width": 1672,
+      "height": 941
+    },
+    "lead_in": [
+      {
+        "text": "Her smile breaks. Then she lunges.",
+        "id": "ending_scene.kill_lunge",
+        "url": "/assets/7-days/endings/kill_lunge.png",
+        "layout": "closeup",
+        "scale": 1.0,
+        "width": 1672,
+        "height": 941,
+        "background": {
+          "id": "background.bedroom",
+          "url": "/assets/7-days/backgrounds/bedroom.png",
+          "layout": "fullframe",
+          "scale": 1.0,
+          "width": 1672,
+          "height": 941
+        }
+      }
+    ],
+    "outcome": "death",
+    "presentation": "blood"
+  },
+  "failure_judgment": {
+    "type": "failure",
+    "key": "failure_judgment",
+    "title": "Seventh Midnight",
+    "text": "The clocks stop. Mira smiles as every lock turns at once. 'Seven days, darling. You had seven days.' There is nowhere left to run.",
+    "cause": "Day 7 ended before you earned her heart. She killed you.",
+    "art": {
+      "id": "ending.failure_judgment",
+      "url": "/assets/7-days/endings/ending_failure_judgment.png",
+      "layout": "fullframe",
+      "scale": 1.0,
+      "width": 1672,
+      "height": 941
+    },
+    "lead_in": [
+      {
+        "text": "The seventh midnight. She walks toward you slowly, smiling, the knife held low.",
+        "id": "ending_scene.about_to_kill",
+        "url": "/assets/7-days/endings/about_to_kill.png",
+        "layout": "standing",
+        "scale": 1.0,
+        "width": 1024,
+        "height": 1536,
+        "background": {
+          "id": "background.bedroom",
+          "url": "/assets/7-days/backgrounds/bedroom.png",
+          "layout": "fullframe",
+          "scale": 1.0,
+          "width": 1672,
+          "height": 941
+        }
+      }
+    ],
+    "outcome": "death",
+    "presentation": "blood"
+  },
+  "failure_obsession": {
+    "type": "failure",
+    "key": "failure_obsession",
+    "title": "Never Leave",
+    "text": "'You were going to leave me?' Her eyes spiral. The chain is cold around your wrist, and she kisses the lock. 'Now you can never get lost again.' You live. The gate never opens again.",
+    "cause": "Her obsession could not let you go. You survive as her captive.",
+    "art": {
+      "id": "ending.failure_obsession",
+      "url": "/assets/7-days/endings/ending_failure_obsession.png",
+      "layout": "fullframe",
+      "scale": 1.0,
+      "width": 1672,
+      "height": 941
+    },
+    "lead_in": [
+      {
+        "text": "\"Leave? No, no, no. I won't lose you.\" A chain rattles in her hands.",
+        "id": "ending_scene.about_to_chain",
+        "url": "/assets/7-days/endings/about_to_chain.png",
+        "layout": "standing",
+        "scale": 1.0,
+        "width": 1024,
+        "height": 1536,
+        "background": {
+          "id": "background.bedroom",
+          "url": "/assets/7-days/backgrounds/bedroom.png",
+          "layout": "fullframe",
+          "scale": 1.0,
+          "width": 1672,
+          "height": 941
+        }
+      }
+    ],
+    "outcome": "captivity",
+    "presentation": "chains"
+  },
+  "devotion": {
+    "type": "devotion",
+    "key": "devotion",
+    "title": "Forever, Together",
+    "text": "Mira's hand is warm in yours. The house opens every door, except the one outside.",
+    "cause": "You chose to stay. Trust and Affection endured.",
+    "art": {
+      "id": "ending.devotion",
+      "url": "/assets/7-days/endings/devotion_ending.png",
+      "layout": "fullframe",
+      "scale": 1.0,
+      "width": 1672,
+      "height": 941
+    },
+    "lead_in": [
+      {
+        "text": "You take her hand. She pulls you into her arms and doesn't let go.",
+        "id": "activity.hug",
+        "url": "/assets/7-days/activities/hug.png",
+        "layout": "standing",
+        "scale": 1.0,
+        "width": 808,
+        "height": 1947,
+        "background": {
+          "id": "background.bedroom",
+          "url": "/assets/7-days/backgrounds/bedroom.png",
+          "layout": "fullframe",
+          "scale": 1.0,
+          "width": 1672,
+          "height": 941
+        }
+      }
+    ],
+    "outcome": "together",
+    "presentation": "embrace"
+  },
+  "escape": {
+    "type": "escape",
+    "key": "escape",
+    "title": "The Open Gate",
+    "text": "The chain falls away. Dawn breaks over the road beyond the iron fence, and you run until the mansion is only a shadow behind you.",
+    "cause": "You escaped through the hidden route. But some promises follow.",
+    "art": {
+      "id": "ending.escape",
+      "url": "/assets/7-days/endings/ending_escape.png",
+      "layout": "fullframe",
+      "scale": 1.0,
+      "width": 1671,
+      "height": 941
+    },
+    "lead_in": [],
+    "outcome": "freedom",
+    "presentation": "dawn"
+  },
+  "escape_blessing": {
+    "type": "escape",
+    "key": "escape_blessing",
+    "title": "The Last Goodbye",
+    "text": "Mira unlocks the gate herself, tears on her lashes. She waves until you reach the road. 'Come back. Please.'",
+    "cause": "She loved you enough to let you go.",
+    "art": {
+      "id": "ending.mercy",
+      "url": "/assets/7-days/endings/mercy_ending.png",
+      "layout": "fullframe",
+      "scale": 1.0,
+      "width": 1671,
+      "height": 941
+    },
+    "lead_in": [
+      {
+        "text": "She walks you to the gate herself and lifts the chain away.",
+        "id": "activity.open_gate_ending",
+        "url": "/assets/7-days/activities/open_gate_ending.png",
+        "layout": "standing",
+        "scale": 1.0,
+        "width": 808,
+        "height": 1946,
+        "background": {
+          "id": "background.front_gate",
+          "url": "/assets/7-days/backgrounds/front_gate.png",
+          "layout": "fullframe",
+          "scale": 1.0,
+          "width": 1672,
+          "height": 941
+        }
+      }
+    ],
+    "outcome": "freedom",
+    "presentation": "farewell"
+  }
+}

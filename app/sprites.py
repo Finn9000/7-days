@@ -1,64 +1,206 @@
-"""Maps Mira's expressions and activities to the frontend's sprite assets."""
-LIB = "/assets/mira-library/sprites"
+"""What the player sees: room backgrounds, the one central Mira image, and ending art.
 
-# expression -> (full-body mood used on the main stage, close-up portrait)
-EXPRESSIONS = {
-    "neutral": ("happy", f"{LIB}/everyday/mira_neutral.png"),
-    "happy": ("happy", f"{LIB}/everyday/mira_happy.png"),
-    "smiling": ("happy", f"{LIB}/everyday/mira_smiling.png"),
-    "laughing": ("happy", f"{LIB}/everyday/mira_laughing.png"),
-    "curious": ("happy", f"{LIB}/everyday/mira_curious.png"),
-    "surprised": ("happy", f"{LIB}/everyday/mira_surprised.png"),
-    "blushing": ("affectionate", f"{LIB}/everyday/mira_blushing.png"),
-    "shy_smile": ("affectionate", f"{LIB}/romantic/mira_shy_smile.png"),
-    "loving_gaze": ("affectionate", f"{LIB}/romantic/mira_loving_gaze.png"),
-    "playful_wink": ("affectionate", f"{LIB}/romantic/mira_playful_wink.png"),
-    "pouting": ("sad", f"{LIB}/romantic/mira_pouting.png"),
-    "sad": ("sad", f"{LIB}/everyday/mira_sad.png"),
-    "worried": ("sad", f"{LIB}/everyday/mira_worried.png"),
-    "crying": ("sad", f"{LIB}/everyday/mira_crying.png"),
-    "jealous": ("suspicious", f"{LIB}/romantic/mira_jealous.png"),
-    "suspicious_stare": ("suspicious", f"{LIB}/psychological_horror/mira_suspicious_stare.png"),
-    "narrowed_eyes": ("suspicious", f"{LIB}/psychological_horror/mira_narrowed_eyes.png"),
-    "cold_expression": ("suspicious", f"{LIB}/psychological_horror/mira_cold_expression.png"),
-    "angry_glare": ("obsessive", f"{LIB}/psychological_horror/mira_angry_glare.png"),
-    "possessive_smile": ("obsessive", f"{LIB}/romantic/mira_possessive_smile.png"),
-    "obsessive_smile": ("obsessive", f"{LIB}/psychological_horror/mira_obsessive_smile.png"),
-    "forced_smile": ("obsessive", f"{LIB}/psychological_horror/mira_forced_smile.png"),
-    "glowing_eyes": ("obsessive", f"{LIB}/psychological_horror/mira_glowing_eyes.png"),
-    "demonic_rage": ("obsessive", f"{LIB}/psychological_horror/mira_demonic_rage.png"),
+Python decides every picture from game state; the frontend only draws what view() sends.
+All ids are checked against the art manifest (app/assets.py), so nothing can point at a file
+that does not exist. The rules for the central Mira, in order:
+
+1. Ending: no stage Mira (the ending screen shows its own art).
+2. Mira elsewhere: no Mira on the stage.
+3. Mira asleep in this room: her sleeping pose.
+4. A story scene from this action (blocking the door, grabbing your wrist, tea together...).
+5. A line she spoke in this action: the face of that line. If she spoke first while busy with
+   something and the face is a calm one, her activity pose stays.
+6. Otherwise her activity pose (cooking, reading...), or her resting face from her feelings.
+
+A line from an earlier action never overrides the current activity (rule 5 needs this action).
+"""
+import hashlib
+
+from . import assets as A
+from . import emotion_map as EM
+
+EXPRESSIONS = tuple(i.split(".", 1)[1] for i in A.ids("expression")) or ("neutral",)
+
+# Expression ids used before the new art (old saves, old prompts) -> the closest new sprite.
+LEGACY_EXPRESSIONS = {
+    "smiling": "happy", "laughing": "playful", "surprised": "shocked", "blushing": "blushing_deeply",
+    "embarrassed": "blushing_deeply", "deeply_blushing": "blushing_deeply", "shy_smile": "shy",
+    "loving_gaze": "loving", "playful_wink": "playful", "worried": "nervous", "confused": "curious",
+    "jealous": "suspicious", "clingy": "longing", "suspicious_stare": "suspicious", "narrowed_eyes": "suspicious",
+    "cold_expression": "cold", "angry_glare": "angry", "possessive_smile": "possessive",
+    "obsessive_smile": "obsessive", "forced_smile": "nervous", "glowing_eyes": "threatening_02",
+    "threatening_expression": "threatening_01", "demonic_rage": "threatening_03", "ending": "neutral",
 }
 
-SCENES = {
-    "cooking": f"{LIB}/daily_activities/mira_cooking.png",
-    "reading": f"{LIB}/daily_activities/mira_reading.png",
-    "tea": f"{LIB}/daily_activities/mira_drinking_tea.png",
-    "napping": f"{LIB}/daily_activities/mira_sleeping_on_sofa.png",
-    "sleeping": f"{LIB}/daily_activities/mira_sleeping_in_bed.png",
-    "window": f"{LIB}/daily_activities/mira_looking_out_window.png",
-    "following": f"{LIB}/confrontation/mira_standing_behind_player.png",
-    "watching": f"{LIB}/confrontation/mira_silently_watching.png",
-    "vigil": f"{LIB}/confrontation/mira_silently_watching.png",
-    "bathing": f"{LIB}/daily_activities/mira_looking_out_window.png",
-    "caught": f"{LIB}/confrontation/mira_discovering_player_sneaking.png",
-    "blocking": f"{LIB}/confrontation/mira_blocking_doorway.png",
-    "grab": f"{LIB}/confrontation/mira_grabbing_wrist.png",
-    "tea_offer": f"{LIB}/player_interactions/mira_offering_tea.png",
-    "cook_together": f"{LIB}/player_interactions/mira_feeding_with_spoon.png",
-    "company": f"{LIB}/player_interactions/mira_head_on_shoulder.png",
-    "ending_devotion": f"{LIB}/special_affection/mira_warm_embrace.png",
-    "ending_failure": f"{LIB}/horror_endings/mira_standing_over_fallen_player.png",
-    "ending_escape": f"{LIB}/horror_endings/mira_extending_hand.png",
-    "ultimatum": f"{LIB}/horror_endings/mira_sinister_smile.png",
-    "judgment": f"{LIB}/horror_endings/mira_extending_hand.png",
-    # Phase 2: mood-driven activities (sulking and the garden are away from the player)
-    "sulking": f"{LIB}/romantic/mira_pouting.png",
-    "pacing": f"{LIB}/confrontation/mira_silently_watching.png",
-    "inspecting": f"{LIB}/confrontation/mira_questioning_player.png",
-    "seeking": f"{LIB}/player_interactions/mira_holding_players_arm.png",
-    "garden": f"{LIB}/daily_activities/mira_looking_out_window.png",
+# The five broad moods the v1 frontend used (still sent as line["mood"] for older clients).
+MOOD_OF = {
+    "happy": {"neutral", "happy", "curious", "playful", "realizing", "shocked"},
+    "affectionate": {"loving", "shy", "blushing_deeply", "longing"},
+    "sad": {"sad", "crying", "grieving", "disappointed", "pouting", "nervous", "scared"},
+    "suspicious": {"suspicious", "cold", "annoyed", "disgusted"},
+    "obsessive": {"angry", "possessive", "obsessive", "threatening_01", "threatening_02", "threatening_03",
+                  "unhinged", "smiling_sadistically"},
+}
+CALM = {"neutral", "happy", "shy", "curious", "playful", "loving", "longing", "blushing_deeply", "realizing"}
+
+# Mira's activity (mansion.activity ids) -> pose asset ids. None: shown by her face instead.
+# Several poses: one is picked per phase, so she doesn't flicker between them.
+POSES = {
+    "cooking": ("activity.prepare_cook",),  # cooking.png has no real transparency (see manifest note)
+    "reading": ("activity.reading",),
+    "tea": ("activity.tea", "activity.tea_sipping"),
+    "napping": ("activity.sleeping",),
+    "sleeping": ("activity.sleeping",),
+    "window": ("activity.looking_out",),
+    "following": ("activity.standing_behind",),
+    "watching": ("activity.standing_behind",),
+    "vigil": ("activity.waiting_hallway",),
+    "pacing": ("activity.waiting_hallway",),
+    "seeking": ("activity.reaching_out",),
+    "judgment": ("activity.takehand",),
+    "bathing": ("activity.showering", "activity.showering_done"),  # Mira-only place: never on stage
+    "garden": ("activity.gardening_1", "activity.gardening_2", "activity.standing_garden"),  # ditto
+    "inspecting": None,
+    "sulking": None,
+}
+# Story scenes (mansion results and game events) -> pose asset ids, shown for that action only.
+SCENE_POSES = {
+    "blocking": "activity.block_door", "grab": "activity.grab_hand", "caught": "activity.standing_behind",
+    "tea_offer": "activity.tea_sipping", "cook_together": "activity.feeding", "company": "activity.leaning",
+    "embrace": "activity.hug", "hold_hands": "activity.takehand", "ultimatum": "activity.sitting_dining",
+    "judgment": "activity.takehand",
+}
+SCENES = {**{k: v for k, v in POSES.items()}, **{k: (v,) for k, v in SCENE_POSES.items()}}
+
+# Backend room ids (and the places only Mira goes) -> background asset ids.
+ROOM_BACKGROUNDS = {
+    "bedroom": "background.bedroom", "living_room": "background.living_room", "kitchen": "background.kitchen",
+    "hallway": "background.hallway", "storage_room": "background.storage_room", "basement": "background.basement",
+    "foyer": "background.front_gate",
+}
+PLACE_BACKGROUNDS = {"garden": "background.garden"}  # the moon garden: Mira's schedule only, never entered
+
+# Ending key -> cinematic art, the lead-in scene(s) before it, and her face in the final line.
+# How each ending is staged (Mira_figma/src/EndingCinematic.tsx): "blood" is the kill cinematic and is
+# used only by the two endings where Mira kills the player. Chosen by exact key, never by type.
+PRESENTATIONS = ("blood", "chains", "embrace", "dawn", "farewell")
+ENDING_ART = {
+    "failure_trust": {"presentation": "blood", "art": "ending.failure_trust", "outcome": "death", "expression": "threatening_02",
+                      "lead_in": [("ending_scene.kill_lunge", "Her smile breaks. Then she lunges.")]},
+    "failure_judgment": {"presentation": "blood", "art": "ending.failure_judgment", "outcome": "death", "expression": "smiling_sadistically",
+                         "lead_in": [("ending_scene.about_to_kill",
+                                      "The seventh midnight. She walks toward you slowly, smiling, the knife held low.")]},
+    "failure_obsession": {"presentation": "chains", "art": "ending.failure_obsession", "outcome": "captivity", "expression": "unhinged",
+                          "lead_in": [("ending_scene.about_to_chain",
+                                       "\"Leave? No, no, no. I won't lose you.\" A chain rattles in her hands.")]},
+    "devotion": {"presentation": "embrace", "art": "ending.devotion", "outcome": "together", "expression": "loving",
+                 "lead_in": [("activity.hug", "You take her hand. She pulls you into her arms and doesn't let go.")]},
+    "escape": {"presentation": "dawn", "art": "ending.escape", "outcome": "freedom", "expression": None, "lead_in": []},
+    "escape_blessing": {"presentation": "farewell", "art": "ending.mercy", "outcome": "freedom", "expression": "loving", "place": "foyer",
+                        "lead_in": [("activity.open_gate_ending",
+                                     "She walks you to the gate herself and lifts the chain away.")]},
 }
 
 
-def resolve(expression):
-    return EXPRESSIONS.get(expression, EXPRESSIONS["neutral"])
+def normalize(expression):
+    """A valid expression id for any id old or new, or None if it is unknown."""
+    if expression in EXPRESSIONS:
+        return expression
+    new = LEGACY_EXPRESSIONS.get(expression)
+    return new if new in EXPRESSIONS else None
+
+
+def mood_of(expression):
+    expression = normalize(expression) or "neutral"
+    return next((m for m, faces in MOOD_OF.items() if expression in faces), "happy")
+
+
+def expression_image(expression):
+    return A.image(f"expression.{normalize(expression) or 'neutral'}")
+
+
+def _choose(options, state):
+    """One pose from several, fixed for the current phase."""
+    usable = [o for o in options if A.exists(o)]
+    if not usable:
+        return None
+    c = state.get("clock", {})
+    h = int(hashlib.md5(f"{state.get('seed')}-{c.get('day')}-{c.get('phase')}".encode()).hexdigest(), 16)
+    return usable[h % len(usable)]
+
+
+def pose_for(state, act):
+    """The activity pose asset id for what Mira is doing now, or None."""
+    if act["id"] == "following" and state.get("clock", {}).get("day") == 0:
+        return None  # showing the guest around on the first evening: just her
+    return _choose(POSES.get(act["id"]) or (), state)
+
+
+def background(room_id):
+    aid = ROOM_BACKGROUNDS.get(room_id) or PLACE_BACKGROUNDS.get(room_id)
+    return A.image(aid, fallback=None) if aid else None
+
+
+def _mira(kind, asset_id, label=None, expression=None, emotion=None):
+    img = A.image(asset_id)
+    if not img:
+        img, kind = A.image(A.FALLBACK_EXPRESSION), "expression"
+    return {"kind": kind, **img, "label": label, "expression": expression, "emotion": emotion}
+
+
+def stage_view(state, act, present, fresh):
+    """The stage: the room's background and the single central image of Mira (or none)."""
+    stage = {"background": background(state["room"]), "mira": None}
+    if state.get("ending") or not present:
+        return stage
+    if act["asleep"]:
+        stage["mira"] = _mira("asleep", pose_for(state, act) or "activity.sleeping", act["label"])
+        return stage
+    line = state.get("last_line") or {}
+    pose = pose_for(state, act)
+    if fresh and line:
+        scene = SCENE_POSES.get(line.get("scene"))
+        if scene and A.exists(scene):
+            stage["mira"] = _mira("scene", scene, act["label"], normalize(line.get("expression")), line.get("emotion"))
+            return stage
+        face = normalize(line.get("expression")) or "neutral"
+        if not (pose and line.get("initiated") and face in CALM):
+            stage["mira"] = _mira("expression", f"expression.{face}", act["label"], face, line.get("emotion"))
+            return stage
+    if pose:
+        stage["mira"] = _mira("activity", pose, act["label"])
+        return stage
+    label, face = EM.resting(state)
+    stage["mira"] = _mira("expression", f"expression.{face}", act["label"], face, label)
+    return stage
+
+
+def ending_view(ending, room=None):
+    """Art for an ending, chosen by its exact key (never by its broad type).
+
+    Lead-in scenes play first over a room background (the player's room, or where the ending
+    happens), then the full cinematic illustration.
+    """
+    if not ending:
+        return None
+    info = ENDING_ART.get(ending.get("key"))
+    if not info:
+        return {**ending, "art": None, "lead_in": [], "outcome": None, "presentation": None}
+    bg = background(info.get("place") or room)
+    lead = [{"text": text, **A.image(aid, fallback=None), "background": bg}
+            for aid, text in info["lead_in"] if A.exists(aid)]
+    return {**ending, "art": A.image(info["art"], fallback=None), "lead_in": lead, "outcome": info["outcome"],
+            "presentation": info["presentation"]}
+
+
+def check():
+    """Every id used above must be in the manifest. Returns the missing ones (tests call this)."""
+    used = {i for opts in POSES.values() if opts for i in opts} | set(SCENE_POSES.values())
+    used |= set(ROOM_BACKGROUNDS.values()) | set(PLACE_BACKGROUNDS.values())
+    for info in ENDING_ART.values():
+        used.add(info["art"])
+        used |= {aid for aid, _ in info["lead_in"]}
+    faces = {f for lab in EM.LABELS.values() for f in lab[2]} | set(EM.HORROR.values()) | set(LEGACY_EXPRESSIONS.values())
+    faces |= {i["expression"] for i in ENDING_ART.values() if i["expression"]} | CALM
+    used |= {f"expression.{f}" for f in faces}
+    return sorted(i for i in used if not A.exists(i))

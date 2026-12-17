@@ -1,0 +1,1195 @@
+{
+ "note": "Measured in Chromium from the PNG copies: share of fully transparent pixels (clear), semi-transparent pixels (partial) and empty margins in pixels. A WebP trial was run: lossy WebP (quality 0.92-0.97) lost visible colour detail (PSNR 33-37 dB, chroma subsampling on the pinks) and lossless WebP saved only 20% (127.5 MB to 101.4 MB), so the game serves the PNG copies.",
+ "files": {
+  "activities/block_door.png": {
+   "width": 1024,
+   "height": 1536,
+   "clear": 0.3703,
+   "partial": 0.0033,
+   "margins": {
+    "top": 4,
+    "bottom": 8,
+    "left": 138,
+    "right": 147
+   },
+   "lossless_webp_trial": {
+    "bytes": 1254702,
+    "exact_alpha": true,
+    "psnr": 76.7
+   }
+  },
+  "activities/cooking.png": {
+   "width": 1024,
+   "height": 1536,
+   "clear": 0,
+   "partial": 0,
+   "margins": {
+    "top": 0,
+    "bottom": 0,
+    "left": 0,
+    "right": 0
+   },
+   "lossless_webp_trial": {
+    "bytes": 1686152,
+    "exact_alpha": true,
+    "psnr": 99
+   }
+  },
+  "activities/feeding.png": {
+   "width": 808,
+   "height": 1945,
+   "clear": 0.4428,
+   "partial": 0.0096,
+   "margins": {
+    "top": 6,
+    "bottom": 14,
+    "left": 16,
+    "right": 19
+   },
+   "lossless_webp_trial": {
+    "bytes": 1307482,
+    "exact_alpha": true,
+    "psnr": 73.5
+   }
+  },
+  "activities/gardening_1.png": {
+   "width": 1199,
+   "height": 1312,
+   "clear": 0.4486,
+   "partial": 0.0147,
+   "margins": {
+    "top": 1,
+    "bottom": 10,
+    "left": 0,
+    "right": 3
+   },
+   "lossless_webp_trial": {
+    "bytes": 1569576,
+    "exact_alpha": true,
+    "psnr": 71.3
+   }
+  },
+  "activities/gardening_2.png": {
+   "width": 1024,
+   "height": 1536,
+   "clear": 0.5174,
+   "partial": 0.023,
+   "margins": {
+    "top": 3,
+    "bottom": 22,
+    "left": 0,
+    "right": 59
+   },
+   "lossless_webp_trial": {
+    "bytes": 1476658,
+    "exact_alpha": true,
+    "psnr": 69
+   }
+  },
+  "activities/grab_hand.png": {
+   "width": 1024,
+   "height": 1536,
+   "clear": 0.5408,
+   "partial": 0.0077,
+   "margins": {
+    "top": 4,
+    "bottom": 4,
+    "left": 103,
+    "right": 80
+   },
+   "lossless_webp_trial": {
+    "bytes": 1211308,
+    "exact_alpha": true,
+    "psnr": 72.8
+   }
+  },
+  "activities/hug.png": {
+   "width": 808,
+   "height": 1947,
+   "clear": 0.4108,
+   "partial": 0.0107,
+   "margins": {
+    "top": 4,
+    "bottom": 27,
+    "left": 6,
+    "right": 6
+   },
+   "lossless_webp_trial": {
+    "bytes": 1372732,
+    "exact_alpha": true,
+    "psnr": 72.9
+   }
+  },
+  "activities/leaning.png": {
+   "width": 808,
+   "height": 1945,
+   "clear": 0.4622,
+   "partial": 0.0091,
+   "margins": {
+    "top": 0,
+    "bottom": 2,
+    "left": 0,
+    "right": 7
+   },
+   "lossless_webp_trial": {
+    "bytes": 1310856,
+    "exact_alpha": true,
+    "psnr": 73.4
+   }
+  },
+  "activities/looking_out.png": {
+   "width": 1024,
+   "height": 1536,
+   "clear": 0.5235,
+   "partial": 0.0115,
+   "margins": {
+    "top": 0,
+    "bottom": 2,
+    "left": 148,
+    "right": 90
+   },
+   "lossless_webp_trial": {
+    "bytes": 1170346,
+    "exact_alpha": true,
+    "psnr": 71.2
+   }
+  },
+  "activities/open_gate_ending.png": {
+   "width": 808,
+   "height": 1946,
+   "clear": 0.4574,
+   "partial": 0.0093,
+   "margins": {
+    "top": 6,
+    "bottom": 10,
+    "left": 18,
+    "right": 19
+   },
+   "lossless_webp_trial": {
+    "bytes": 1362648,
+    "exact_alpha": true,
+    "psnr": 73
+   }
+  },
+  "activities/prepare_cook.png": {
+   "width": 1024,
+   "height": 1536,
+   "clear": 0.3443,
+   "partial": 0.0115,
+   "margins": {
+    "top": 0,
+    "bottom": 6,
+    "left": 28,
+    "right": 0
+   },
+   "lossless_webp_trial": {
+    "bytes": 1615270,
+    "exact_alpha": true,
+    "psnr": 72.3
+   }
+  },
+  "activities/reaching_out.png": {
+   "width": 1024,
+   "height": 1536,
+   "clear": 0.6365,
+   "partial": 0.0074,
+   "margins": {
+    "top": 3,
+    "bottom": 8,
+    "left": 173,
+    "right": 203
+   },
+   "lossless_webp_trial": {
+    "bytes": 979098,
+    "exact_alpha": true,
+    "psnr": 72.3
+   }
+  },
+  "activities/reading.png": {
+   "width": 1024,
+   "height": 1536,
+   "clear": 0.3258,
+   "partial": 0.0072,
+   "margins": {
+    "top": 1,
+    "bottom": 2,
+    "left": 32,
+    "right": 24
+   },
+   "lossless_webp_trial": {
+    "bytes": 1668566,
+    "exact_alpha": true,
+    "psnr": 75.4
+   }
+  },
+  "activities/showering.png": {
+   "width": 1024,
+   "height": 1536,
+   "clear": 0.2828,
+   "partial": 0.0062,
+   "margins": {
+    "top": 5,
+    "bottom": 11,
+    "left": 60,
+    "right": 61
+   },
+   "lossless_webp_trial": {
+    "bytes": 1245580,
+    "exact_alpha": true,
+    "psnr": 75.1
+   }
+  },
+  "activities/showering_done.png": {
+   "width": 811,
+   "height": 1939,
+   "clear": 0.5845,
+   "partial": 0.007,
+   "margins": {
+    "top": 7,
+    "bottom": 11,
+    "left": 123,
+    "right": 129
+   },
+   "lossless_webp_trial": {
+    "bytes": 998924,
+    "exact_alpha": true,
+    "psnr": 73.1
+   }
+  },
+  "activities/sitting_dining.png": {
+   "width": 1024,
+   "height": 1536,
+   "clear": 0.4916,
+   "partial": 0.0099,
+   "margins": {
+    "top": 16,
+    "bottom": 53,
+    "left": 59,
+    "right": 44
+   },
+   "lossless_webp_trial": {
+    "bytes": 1353564,
+    "exact_alpha": true,
+    "psnr": 73.4
+   }
+  },
+  "activities/sleeping.png": {
+   "width": 1536,
+   "height": 1024,
+   "clear": 0.3222,
+   "partial": 0.0062,
+   "margins": {
+    "top": 3,
+    "bottom": 9,
+    "left": 8,
+    "right": 9
+   },
+   "lossless_webp_trial": {
+    "bytes": 1876606,
+    "exact_alpha": true,
+    "psnr": 75.3
+   }
+  },
+  "activities/standing_behind.png": {
+   "width": 1024,
+   "height": 1536,
+   "clear": 0.6234,
+   "partial": 0.0071,
+   "margins": {
+    "top": 0,
+    "bottom": 4,
+    "left": 180,
+    "right": 193
+   },
+   "lossless_webp_trial": {
+    "bytes": 950936,
+    "exact_alpha": true,
+    "psnr": 72.6
+   }
+  },
+  "activities/standing_front_gate.png": {
+   "width": 808,
+   "height": 1946,
+   "clear": 0.4743,
+   "partial": 0.0086,
+   "margins": {
+    "top": 10,
+    "bottom": 14,
+    "left": 31,
+    "right": 33
+   },
+   "lossless_webp_trial": {
+    "bytes": 1316770,
+    "exact_alpha": true,
+    "psnr": 73.2
+   }
+  },
+  "activities/standing_garden.png": {
+   "width": 809,
+   "height": 1942,
+   "clear": 0.4852,
+   "partial": 0.0091,
+   "margins": {
+    "top": 7,
+    "bottom": 20,
+    "left": 13,
+    "right": 51
+   },
+   "lossless_webp_trial": {
+    "bytes": 1318070,
+    "exact_alpha": true,
+    "psnr": 73
+   }
+  },
+  "activities/takehand.png": {
+   "width": 809,
+   "height": 1945,
+   "clear": 0.4915,
+   "partial": 0.0097,
+   "margins": {
+    "top": 8,
+    "bottom": 13,
+    "left": 16,
+    "right": 18
+   },
+   "lossless_webp_trial": {
+    "bytes": 1154318,
+    "exact_alpha": true,
+    "psnr": 73.1
+   }
+  },
+  "activities/tea.png": {
+   "width": 1024,
+   "height": 1536,
+   "clear": 0.3362,
+   "partial": 0.0055,
+   "margins": {
+    "top": 4,
+    "bottom": 1,
+    "left": 26,
+    "right": 42
+   },
+   "lossless_webp_trial": {
+    "bytes": 1706544,
+    "exact_alpha": true,
+    "psnr": 75.7
+   }
+  },
+  "activities/tea_sipping.png": {
+   "width": 1024,
+   "height": 1536,
+   "clear": 0.3334,
+   "partial": 0.005,
+   "margins": {
+    "top": 2,
+    "bottom": 0,
+    "left": 25,
+    "right": 41
+   },
+   "lossless_webp_trial": {
+    "bytes": 1693332,
+    "exact_alpha": true,
+    "psnr": 75.6
+   }
+  },
+  "activities/waiting_hallway.png": {
+   "width": 808,
+   "height": 1946,
+   "clear": 0.4842,
+   "partial": 0.0087,
+   "margins": {
+    "top": 9,
+    "bottom": 20,
+    "left": 31,
+    "right": 36
+   },
+   "lossless_webp_trial": {
+    "bytes": 1313174,
+    "exact_alpha": true,
+    "psnr": 72.6
+   }
+  },
+  "backgrounds/basement.png": {
+   "width": 1671,
+   "height": 941,
+   "clear": 0,
+   "partial": 0,
+   "margins": {
+    "top": 0,
+    "bottom": 0,
+    "left": 0,
+    "right": 0
+   },
+   "lossless_webp_trial": {
+    "bytes": 2222098,
+    "exact_alpha": true,
+    "psnr": 99
+   }
+  },
+  "backgrounds/bedroom.png": {
+   "width": 1672,
+   "height": 941,
+   "clear": 0,
+   "partial": 0,
+   "margins": {
+    "top": 0,
+    "bottom": 0,
+    "left": 0,
+    "right": 0
+   },
+   "lossless_webp_trial": {
+    "bytes": 2004500,
+    "exact_alpha": true,
+    "psnr": 99
+   }
+  },
+  "backgrounds/front_gate.png": {
+   "width": 1672,
+   "height": 941,
+   "clear": 0,
+   "partial": 0,
+   "margins": {
+    "top": 0,
+    "bottom": 0,
+    "left": 0,
+    "right": 0
+   },
+   "lossless_webp_trial": {
+    "bytes": 2493976,
+    "exact_alpha": true,
+    "psnr": 99
+   }
+  },
+  "backgrounds/garden.png": {
+   "width": 1670,
+   "height": 941,
+   "clear": 0,
+   "partial": 0,
+   "margins": {
+    "top": 0,
+    "bottom": 0,
+    "left": 0,
+    "right": 0
+   },
+   "lossless_webp_trial": {
+    "bytes": 2689138,
+    "exact_alpha": true,
+    "psnr": 99
+   }
+  },
+  "backgrounds/hallway.png": {
+   "width": 1671,
+   "height": 941,
+   "clear": 0,
+   "partial": 0,
+   "margins": {
+    "top": 0,
+    "bottom": 0,
+    "left": 0,
+    "right": 0
+   },
+   "lossless_webp_trial": {
+    "bytes": 2223226,
+    "exact_alpha": true,
+    "psnr": 99
+   }
+  },
+  "backgrounds/kitchen.png": {
+   "width": 1672,
+   "height": 941,
+   "clear": 0,
+   "partial": 0,
+   "margins": {
+    "top": 0,
+    "bottom": 0,
+    "left": 0,
+    "right": 0
+   },
+   "lossless_webp_trial": {
+    "bytes": 2351574,
+    "exact_alpha": true,
+    "psnr": 99
+   }
+  },
+  "backgrounds/living_room.png": {
+   "width": 1672,
+   "height": 941,
+   "clear": 0,
+   "partial": 0,
+   "margins": {
+    "top": 0,
+    "bottom": 0,
+    "left": 0,
+    "right": 0
+   },
+   "lossless_webp_trial": {
+    "bytes": 2194454,
+    "exact_alpha": true,
+    "psnr": 99
+   }
+  },
+  "backgrounds/storage_room.png": {
+   "width": 1672,
+   "height": 941,
+   "clear": 0,
+   "partial": 0,
+   "margins": {
+    "top": 0,
+    "bottom": 0,
+    "left": 0,
+    "right": 0
+   },
+   "lossless_webp_trial": {
+    "bytes": 2275016,
+    "exact_alpha": true,
+    "psnr": 99
+   }
+  },
+  "endings/about_to_chain.png": {
+   "width": 1024,
+   "height": 1536,
+   "clear": 0.58,
+   "partial": 0.0151,
+   "margins": {
+    "top": 3,
+    "bottom": 7,
+    "left": 150,
+    "right": 159
+   },
+   "lossless_webp_trial": {
+    "bytes": 1198728,
+    "exact_alpha": true,
+    "psnr": 49.8
+   }
+  },
+  "endings/about_to_kill.png": {
+   "width": 1024,
+   "height": 1536,
+   "clear": 0.6199,
+   "partial": 0.0064,
+   "margins": {
+    "top": 3,
+    "bottom": 4,
+    "left": 167,
+    "right": 179
+   },
+   "lossless_webp_trial": {
+    "bytes": 1009362,
+    "exact_alpha": true,
+    "psnr": 74.1
+   }
+  },
+  "endings/devotion_ending.png": {
+   "width": 1672,
+   "height": 941,
+   "clear": 0,
+   "partial": 0,
+   "margins": {
+    "top": 0,
+    "bottom": 0,
+    "left": 0,
+    "right": 0
+   },
+   "lossless_webp_trial": {
+    "bytes": 2049272,
+    "exact_alpha": true,
+    "psnr": 99
+   }
+  },
+  "endings/ending_escape.png": {
+   "width": 1671,
+   "height": 941,
+   "clear": 0,
+   "partial": 0,
+   "margins": {
+    "top": 0,
+    "bottom": 0,
+    "left": 0,
+    "right": 0
+   },
+   "lossless_webp_trial": {
+    "bytes": 2596402,
+    "exact_alpha": true,
+    "psnr": 99
+   }
+  },
+  "endings/ending_failure_judgment.png": {
+   "width": 1672,
+   "height": 941,
+   "clear": 0,
+   "partial": 0,
+   "margins": {
+    "top": 0,
+    "bottom": 0,
+    "left": 0,
+    "right": 0
+   },
+   "lossless_webp_trial": {
+    "bytes": 2146746,
+    "exact_alpha": true,
+    "psnr": 99
+   }
+  },
+  "endings/ending_failure_obsession.png": {
+   "width": 1672,
+   "height": 941,
+   "clear": 0,
+   "partial": 0,
+   "margins": {
+    "top": 0,
+    "bottom": 0,
+    "left": 0,
+    "right": 0
+   },
+   "lossless_webp_trial": {
+    "bytes": 1937698,
+    "exact_alpha": true,
+    "psnr": 99
+   }
+  },
+  "endings/ending_failure_trust.png": {
+   "width": 1672,
+   "height": 941,
+   "clear": 0,
+   "partial": 0,
+   "margins": {
+    "top": 0,
+    "bottom": 0,
+    "left": 0,
+    "right": 0
+   },
+   "lossless_webp_trial": {
+    "bytes": 2095658,
+    "exact_alpha": true,
+    "psnr": 99
+   }
+  },
+  "endings/kill_lunge.png": {
+   "width": 1672,
+   "height": 941,
+   "clear": 0.4561,
+   "partial": 0.0123,
+   "margins": {
+    "top": 17,
+    "bottom": 0,
+    "left": 0,
+    "right": 82
+   },
+   "lossless_webp_trial": {
+    "bytes": 1457598,
+    "exact_alpha": true,
+    "psnr": 72.1
+   }
+  },
+  "endings/mercy_ending.png": {
+   "width": 1671,
+   "height": 941,
+   "clear": 0,
+   "partial": 0,
+   "margins": {
+    "top": 0,
+    "bottom": 0,
+    "left": 0,
+    "right": 0
+   },
+   "lossless_webp_trial": {
+    "bytes": 2559874,
+    "exact_alpha": true,
+    "psnr": 99
+   }
+  },
+  "expressions/mira_angry.png": {
+   "width": 819,
+   "height": 1920,
+   "clear": 0.4992,
+   "partial": 0.0054,
+   "margins": {
+    "top": 0,
+    "bottom": 15,
+    "left": 14,
+    "right": 20
+   },
+   "lossless_webp_trial": {
+    "bytes": 1252874,
+    "exact_alpha": true,
+    "psnr": 76.2
+   }
+  },
+  "expressions/mira_annoyed.png": {
+   "width": 819,
+   "height": 1920,
+   "clear": 0.4895,
+   "partial": 0.008,
+   "margins": {
+    "top": 1,
+    "bottom": 14,
+    "left": 7,
+    "right": 9
+   },
+   "lossless_webp_trial": {
+    "bytes": 1324948,
+    "exact_alpha": true,
+    "psnr": 74.5
+   }
+  },
+  "expressions/mira_blushing_deeply.png": {
+   "width": 809,
+   "height": 1944,
+   "clear": 0.4489,
+   "partial": 0.0051,
+   "margins": {
+    "top": 5,
+    "bottom": 16,
+    "left": 25,
+    "right": 25
+   },
+   "lossless_webp_trial": {
+    "bytes": 1371848,
+    "exact_alpha": true,
+    "psnr": 70.4
+   }
+  },
+  "expressions/mira_cold.png": {
+   "width": 809,
+   "height": 1942,
+   "clear": 0.4254,
+   "partial": 0.0247,
+   "margins": {
+    "top": 6,
+    "bottom": 9,
+    "left": 23,
+    "right": 29
+   },
+   "lossless_webp_trial": {
+    "bytes": 1491386,
+    "exact_alpha": true,
+    "psnr": 48.9
+   }
+  },
+  "expressions/mira_crying.png": {
+   "width": 819,
+   "height": 1920,
+   "clear": 0.472,
+   "partial": 0.0036,
+   "margins": {
+    "top": 0,
+    "bottom": 4,
+    "left": 10,
+    "right": 11
+   },
+   "lossless_webp_trial": {
+    "bytes": 1276832,
+    "exact_alpha": true,
+    "psnr": 99
+   }
+  },
+  "expressions/mira_curious.png": {
+   "width": 819,
+   "height": 1920,
+   "clear": 0.4809,
+   "partial": 0.002,
+   "margins": {
+    "top": 0,
+    "bottom": 14,
+    "left": 7,
+    "right": 6
+   },
+   "lossless_webp_trial": {
+    "bytes": 1322354,
+    "exact_alpha": true,
+    "psnr": 84.9
+   }
+  },
+  "expressions/mira_disappointed.png": {
+   "width": 819,
+   "height": 1920,
+   "clear": 0.5289,
+   "partial": 0.0184,
+   "margins": {
+    "top": 1,
+    "bottom": 17,
+    "left": 0,
+    "right": 15
+   },
+   "lossless_webp_trial": {
+    "bytes": 1307954,
+    "exact_alpha": true,
+    "psnr": 70.9
+   }
+  },
+  "expressions/mira_disgusted.png": {
+   "width": 819,
+   "height": 1920,
+   "clear": 0.4799,
+   "partial": 0.0077,
+   "margins": {
+    "top": 6,
+    "bottom": 14,
+    "left": 11,
+    "right": 12
+   },
+   "lossless_webp_trial": {
+    "bytes": 1395136,
+    "exact_alpha": true,
+    "psnr": 73.2
+   }
+  },
+  "expressions/mira_grieving.png": {
+   "width": 819,
+   "height": 1920,
+   "clear": 0.4631,
+   "partial": 0.0041,
+   "margins": {
+    "top": 2,
+    "bottom": 10,
+    "left": 6,
+    "right": 6
+   },
+   "lossless_webp_trial": {
+    "bytes": 1422572,
+    "exact_alpha": true,
+    "psnr": 72.3
+   }
+  },
+  "expressions/mira_happy.png": {
+   "width": 819,
+   "height": 1920,
+   "clear": 0.4807,
+   "partial": 0.0067,
+   "margins": {
+    "top": 0,
+    "bottom": 5,
+    "left": 13,
+    "right": 12
+   },
+   "lossless_webp_trial": {
+    "bytes": 1197656,
+    "exact_alpha": true,
+    "psnr": 73.8
+   }
+  },
+  "expressions/mira_longing.png": {
+   "width": 809,
+   "height": 1944,
+   "clear": 0.4212,
+   "partial": 0.0012,
+   "margins": {
+    "top": 0,
+    "bottom": 9,
+    "left": 11,
+    "right": 12
+   },
+   "lossless_webp_trial": {
+    "bytes": 1419710,
+    "exact_alpha": true,
+    "psnr": 84
+   }
+  },
+  "expressions/mira_loving.png": {
+   "width": 818,
+   "height": 1922,
+   "clear": 0.4818,
+   "partial": 0.0089,
+   "margins": {
+    "top": 2,
+    "bottom": 13,
+    "left": 5,
+    "right": 8
+   },
+   "lossless_webp_trial": {
+    "bytes": 1272156,
+    "exact_alpha": true,
+    "psnr": 73.3
+   }
+  },
+  "expressions/mira_nervous.png": {
+   "width": 819,
+   "height": 1920,
+   "clear": 0.4742,
+   "partial": 0.0109,
+   "margins": {
+    "top": 0,
+    "bottom": 14,
+    "left": 14,
+    "right": 12
+   },
+   "lossless_webp_trial": {
+    "bytes": 1415182,
+    "exact_alpha": true,
+    "psnr": 70
+   }
+  },
+  "expressions/mira_neutral.png": {
+   "width": 809,
+   "height": 1942,
+   "clear": 0.4567,
+   "partial": 0.0078,
+   "margins": {
+    "top": 0,
+    "bottom": 8,
+    "left": 28,
+    "right": 30
+   },
+   "lossless_webp_trial": {
+    "bytes": 1261702,
+    "exact_alpha": true,
+    "psnr": 74.1
+   }
+  },
+  "expressions/mira_obsessive.png": {
+   "width": 819,
+   "height": 1921,
+   "clear": 0.472,
+   "partial": 0.0106,
+   "margins": {
+    "top": 0,
+    "bottom": 30,
+    "left": 24,
+    "right": 39
+   },
+   "lossless_webp_trial": {
+    "bytes": 1316336,
+    "exact_alpha": true,
+    "psnr": 73
+   }
+  },
+  "expressions/mira_playful.png": {
+   "width": 809,
+   "height": 1942,
+   "clear": 0.6097,
+   "partial": 0.0098,
+   "margins": {
+    "top": 0,
+    "bottom": 33,
+    "left": 35,
+    "right": 47
+   },
+   "lossless_webp_trial": {
+    "bytes": 1107128,
+    "exact_alpha": true,
+    "psnr": 65.2
+   }
+  },
+  "expressions/mira_possessive.png": {
+   "width": 809,
+   "height": 1942,
+   "clear": 0.4434,
+   "partial": 0.0055,
+   "margins": {
+    "top": 0,
+    "bottom": 16,
+    "left": 18,
+    "right": 24
+   },
+   "lossless_webp_trial": {
+    "bytes": 1390558,
+    "exact_alpha": true,
+    "psnr": 99
+   }
+  },
+  "expressions/mira_pouting.png": {
+   "width": 809,
+   "height": 1944,
+   "clear": 0.4597,
+   "partial": 0,
+   "margins": {
+    "top": 2,
+    "bottom": 20,
+    "left": 26,
+    "right": 25
+   },
+   "lossless_webp_trial": {
+    "bytes": 1271534,
+    "exact_alpha": true,
+    "psnr": 99
+   }
+  },
+  "expressions/mira_realizing.png": {
+   "width": 819,
+   "height": 1920,
+   "clear": 0.4846,
+   "partial": 0,
+   "margins": {
+    "top": 0,
+    "bottom": 15,
+    "left": 10,
+    "right": 13
+   },
+   "lossless_webp_trial": {
+    "bytes": 1314878,
+    "exact_alpha": true,
+    "psnr": 99
+   }
+  },
+  "expressions/mira_sad.png": {
+   "width": 819,
+   "height": 1920,
+   "clear": 0.4725,
+   "partial": 0.0143,
+   "margins": {
+    "top": 0,
+    "bottom": 5,
+    "left": 12,
+    "right": 9
+   },
+   "lossless_webp_trial": {
+    "bytes": 1287256,
+    "exact_alpha": true,
+    "psnr": 49.8
+   }
+  },
+  "expressions/mira_scared.png": {
+   "width": 808,
+   "height": 1946,
+   "clear": 0.432,
+   "partial": 0.009,
+   "margins": {
+    "top": 4,
+    "bottom": 17,
+    "left": 13,
+    "right": 15
+   },
+   "lossless_webp_trial": {
+    "bytes": 1380994,
+    "exact_alpha": true,
+    "psnr": 72.8
+   }
+  },
+  "expressions/mira_shocked.png": {
+   "width": 819,
+   "height": 1920,
+   "clear": 0.5372,
+   "partial": 0,
+   "margins": {
+    "top": 0,
+    "bottom": 29,
+    "left": 9,
+    "right": 18
+   },
+   "lossless_webp_trial": {
+    "bytes": 1194408,
+    "exact_alpha": true,
+    "psnr": 99
+   }
+  },
+  "expressions/mira_shy.png": {
+   "width": 819,
+   "height": 1921,
+   "clear": 0.5049,
+   "partial": 0.0085,
+   "margins": {
+    "top": 7,
+    "bottom": 52,
+    "left": 12,
+    "right": 13
+   },
+   "lossless_webp_trial": {
+    "bytes": 1301258,
+    "exact_alpha": true,
+    "psnr": 73
+   }
+  },
+  "expressions/mira_smiling_sadistically.png": {
+   "width": 807,
+   "height": 1949,
+   "clear": 0.4285,
+   "partial": 0.0034,
+   "margins": {
+    "top": 0,
+    "bottom": 12,
+    "left": 0,
+    "right": 0
+   },
+   "lossless_webp_trial": {
+    "bytes": 1443824,
+    "exact_alpha": true,
+    "psnr": 73.6
+   }
+  },
+  "expressions/mira_suspicious.png": {
+   "width": 819,
+   "height": 1920,
+   "clear": 0.4887,
+   "partial": 0.0157,
+   "margins": {
+    "top": 0,
+    "bottom": 5,
+    "left": 14,
+    "right": 12
+   },
+   "lossless_webp_trial": {
+    "bytes": 1244590,
+    "exact_alpha": true,
+    "psnr": 50
+   }
+  },
+  "expressions/mira_threatening_01.png": {
+   "width": 808,
+   "height": 1945,
+   "clear": 0.4297,
+   "partial": 0.0096,
+   "margins": {
+    "top": 7,
+    "bottom": 5,
+    "left": 23,
+    "right": 25
+   },
+   "lossless_webp_trial": {
+    "bytes": 1339500,
+    "exact_alpha": true,
+    "psnr": 72.4
+   }
+  },
+  "expressions/mira_threatening_02.png": {
+   "width": 808,
+   "height": 1945,
+   "clear": 0.4542,
+   "partial": 0.0246,
+   "margins": {
+    "top": 6,
+    "bottom": 10,
+    "left": 28,
+    "right": 33
+   },
+   "lossless_webp_trial": {
+    "bytes": 1321756,
+    "exact_alpha": true,
+    "psnr": 49.7
+   }
+  },
+  "expressions/mira_threatening_03.png": {
+   "width": 808,
+   "height": 1945,
+   "clear": 0.4346,
+   "partial": 0.0138,
+   "margins": {
+    "top": 6,
+    "bottom": 10,
+    "left": 22,
+    "right": 23
+   },
+   "lossless_webp_trial": {
+    "bytes": 981298,
+    "exact_alpha": true,
+    "psnr": 48.6
+   }
+  },
+  "expressions/mira_unhinged.png": {
+   "width": 808,
+   "height": 1945,
+   "clear": 0.4747,
+   "partial": 0.0105,
+   "margins": {
+    "top": 1,
+    "bottom": 10,
+    "left": 28,
+    "right": 35
+   },
+   "lossless_webp_trial": {
+    "bytes": 1270882,
+    "exact_alpha": true,
+    "psnr": 72.7
+   }
+  }
+ }
+}

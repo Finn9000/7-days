@@ -14,13 +14,16 @@ from . import knowledge as K
 from . import mansion as M
 from . import recall
 from . import relationship as R
-from .sprites import EXPRESSIONS, resolve
+from . import emotion_map as EM
+from . import sprites as SP
+from .sprites import EXPRESSIONS
 
 POSITIVE = {"kind", "affectionate", "honest", "apology", "promise_stay"}
 NEGATIVE = {"ask_about_leaving", "refuse_stay", "rude", "threat"}
 
 JSON_RULES = (
-    "\n\nRespond ONLY with JSON: {\"reply\": \"Mira's spoken words\", \"expression\": one of "
+    "\n\nRespond ONLY with JSON: {\"reply\": \"Mira's spoken words\", \"emotion\": the feeling behind your "
+    "words, one of " + ", ".join(EM.GOEMOTIONS) + ", \"expression\": your face, one of "
     + ", ".join(EXPRESSIONS) + ", \"intent\": your reading of the player's last line, one of "
     + ", ".join(R.INTENT_EVENTS)
     + ", \"remember\": [0-2 short facts the player explicitly stated about themselves, a promise, or something they "
@@ -93,30 +96,48 @@ FALLBACK = {
     "portrait_trusted": ["He was my last guest. He tried to leave on the seventh night. I don't want to talk about what happened next. Please don't make me."],
 }
 
-DEFAULT_EXPRESSION = {
-    "ultimatum": "obsessive_smile", "judgment_pass": "loving_gaze", "caught_searching": "narrowed_eyes",
-    "caught_escaping": "angry_glare", "forbidden_blocked": "cold_expression", "forbidden_entered": "angry_glare",
-    "tampering": "suspicious_stare", "lie_detected": "cold_expression", "suspect_probe": "narrowed_eyes",
-    "curious": "curious", "kind": "smiling", "affectionate": "blushing", "honest": "shy_smile", "apology": "pouting",
-    "promise_stay": "loving_gaze", "ask_about_leaving": "forced_smile", "refuse_stay": "jealous", "rude": "sad",
-    "threat": "glowing_eyes", "small_talk": "happy", "neutral": "neutral", "help_cook": "happy",
-    "share_tea": "shy_smile", "keep_company": "loving_gaze", "portrait": "forced_smile", "portrait_trusted": "sad",
-    "caught_escaping_promise": "crying", "promise_after_betrayal": "narrowed_eyes", "leave_after_escape": "cold_expression",
-    "leave_fear": "worried", "trust_witnessed": "suspicious_stare", "trust_suspected": "narrowed_eyes",
-    "portrait_again": "suspicious_stare", "comforted": "shy_smile", "habit_company": "possessive_smile",
-    "notice_dodging": "pouting",
-}
+# Her face for a line comes from its emotional label (app/emotion_map.py, GoEmotions + Plutchik),
+# read against her hidden feelings. Keys not listed there use their own face below.
 MOOD_KEYS = {"neutral", "small_talk", "curious"}
-for _dim, _face in E.EXPRESSION_FOR.items():
-    DEFAULT_EXPRESSION.setdefault(f"mood_{_dim}", _face)
-DEFAULT_EXPRESSION["tea_ritual"] = "shy_smile"
+OWN_FACE = {}
 # Opening lines (initiative.py) and confided stories (daily_life.py) live with their rules.
 for _topic, (_lines, _face, _) in initiative.TOPICS.items():
     FALLBACK[f"init_{_topic}"] = _lines
-    DEFAULT_EXPRESSION[f"init_{_topic}"] = _face
+    OWN_FACE[f"init_{_topic}"] = SP.normalize(_face) or "neutral"
 for _cid, _c in daily_life.CONFIDES.items():
     FALLBACK[_cid] = [_c["line"]]
-    DEFAULT_EXPRESSION[_cid] = "longing" if "longing" in EXPRESSIONS else "sad"  # scripted keys whose face follows her mood
+    OWN_FACE[_cid] = "longing"
+
+
+def default_face(state, key):
+    """(emotional label, expression id) for a scripted line key."""
+    if key in OWN_FACE and key not in EM.EVENT_EMOTION:
+        face = EM.gate(state, OWN_FACE[key], key)
+        return ("desire" if face == "longing" else None), face
+    if key in MOOD_KEYS:
+        mood = E.dominant(state)
+        if mood:  # idle talk carries her lasting feeling, so moods don't reset line by line
+            label = EM.FEELING_LABEL[mood]
+            return label, EM.face_for(state, label, key=key)
+    return EM.face_for_key(state, key)
+
+
+def choose_face(state, line_key, model_expression=None, model_emotion=None):
+    """Validate the model's suggestion against the sprite manifest; Python has the last word.
+
+    A known expression (new or legacy id) is used, a known GoEmotions label is mapped to a face,
+    anything else falls back to the scripted default. Horror faces are always gated.
+    """
+    label, face = default_face(state, line_key)
+    suggested = SP.normalize(model_expression) if isinstance(model_expression, str) else None
+    if model_emotion in EM.GOEMOTIONS:
+        label = model_emotion
+        if not suggested:
+            suggested = EM.face_for(state, model_emotion, key=line_key)
+    if suggested:
+        face = EM.gate(state, suggested, line_key)
+    return label, face
+
 
 SIGHT_EVENTS = {"caught_searching", "forbidden_room", "escape_caught", "lie_caught", "promise_broken"}
 
@@ -218,25 +239,26 @@ def speak(state, player_text, key, context=None, memories=(), fill=None):
             flags = flags + ["fallback"]
         line_key = key if key.startswith("init_") else continuity_key(state, key, player_text)
         text, source = fallback_line(state, line_key, fill), "fallback"
-    default_face = DEFAULT_EXPRESSION.get(line_key, "neutral")
-    if line_key in MOOD_KEYS:
-        default_face = E.expression(state, default_face)
-    expression = data.get("expression") if data.get("expression") in EXPRESSIONS else default_face
+    ai = source == "ai"
+    emotion, expression = choose_face(state, line_key, data.get("expression") if ai else None,
+                                      data.get("emotion") if ai else None)
     remember = []
     candidates = data.get("remember") if isinstance(data.get("remember"), list) else []
     for item in (candidates[:2] if source == "ai" else []):
         item = D.clean(item)[:140]
         if item and not D.is_small_talk(item) and not any(s in item.lower() for s in D.SENSITIVE):
             remember.append(item)
-    return {"text": text, "expression": expression, "intent": data.get("intent"), "remember": remember,
-            "source": source, "flags": flags, "line_key": line_key}
+    return {"text": text, "expression": expression, "emotion": emotion, "intent": data.get("intent"),
+            "remember": remember, "source": source, "flags": flags, "line_key": line_key}
 
 
 def line_payload(state, said, scene=None):
-    mood, portrait = resolve(said["expression"])
-    from .sprites import SCENES
-    return {"speaker": "Mira", "text": said["text"], "expression": said["expression"], "mood": mood,
-            "portrait": SCENES.get(scene) or portrait, "source": said["source"]}
+    """The line as stored and sent: a validated expression id, its emotion, and the story scene if any."""
+    expression = SP.normalize(said["expression"]) or "neutral"
+    img = SP.expression_image(expression)
+    return {"speaker": "Mira", "text": said["text"], "expression": expression, "emotion": said.get("emotion"),
+            "mood": SP.mood_of(expression), "portrait": img["url"] if img else None,
+            "scene": scene if scene in SP.SCENE_POSES else None, "source": said["source"]}
 
 
 def classify(state, said, player_text):

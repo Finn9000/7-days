@@ -8,11 +8,28 @@ export type RoomView = {
   searched: boolean; mira_here: boolean; current: boolean;
 };
 export type Line = {
-  speaker: string; text: string; expression: string; mood: Mood; portrait?: string | null; source: string; initiated?: boolean;
+  speaker: string; text: string; expression: string; mood: Mood; emotion?: string | null; scene?: string | null;
+  portrait?: string | null; source: string; initiated?: boolean;
 };
+/** One image chosen and validated by the backend (ids and paths come from the art manifest). */
+export type StageImage = {
+  id: string; url: string; layout: "standing" | "seated" | "lying" | "crouching" | "closeup" | "fullframe";
+  scale: number; width: number; height: number; fallback?: string;
+};
+export type StageMira = StageImage & {
+  kind: "expression" | "activity" | "scene" | "asleep"; label?: string | null; expression?: string | null; emotion?: string | null;
+};
+export type Stage = { background: StageImage | null; mira: StageMira | null };
+export type LeadIn = StageImage & { text: string; background?: StageImage | null };
 export type KnowledgeEntry = { fact: string; day: number; phase: string; tag?: string | null };
 export type MiraMoment = { id: number; type: string; day: number; phase: string; source: string; status?: string | null; text: string };
-export type Ending = { type: "escape" | "devotion" | "failure"; key: string; title: string; text: string; cause: string };
+export type EndingKey = "failure_trust" | "failure_judgment" | "failure_obsession" | "devotion" | "escape" | "escape_blessing";
+export type EndingPresentation = "blood" | "chains" | "embrace" | "dawn" | "farewell";
+export type Ending = {
+  type: "escape" | "devotion" | "failure"; key: EndingKey; title: string; text: string; cause: string;
+  outcome: "death" | "captivity" | "freedom" | "together" | null; art: StageImage | null; lead_in: LeadIn[];
+  presentation: EndingPresentation | null;
+};
 
 export type GameView = {
   player_name: string;
@@ -28,6 +45,7 @@ export type GameView = {
   escape: { possible: boolean; risk: number; blockers: string[]; window: string; opportunity: boolean };
   knowledge: { witnessed: KnowledgeEntry[]; told: KnowledgeEntry[]; suspects: KnowledgeEntry[] };
   memories?: MiraMoment[];
+  stage: Stage;
   narration: string | null;
   last_line: Line | null;
   log: { day: number; phase: string; text: string }[];

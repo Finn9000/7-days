@@ -123,7 +123,7 @@ class DatabaseMigrationTests(unittest.TestCase):
 class SaveMigrationTests(unittest.TestCase):
     def test_real_v1_save_upgrades(self):
         s = migrations.migrate_state(v1_state())
-        self.assertEqual(s["schema"], 2)
+        self.assertEqual(s["schema"], migrations.STATE_SCHEMA_VERSION)
         self.assertEqual(s["run_id"], migrations.LEGACY_RUN)
         self.assertEqual(set(s["emotion"]), set(E.DIMS))
         types = [e["type"] for e in s["events"]]
@@ -349,7 +349,7 @@ class EmotionTests(unittest.TestCase):
         M.attempt_escape(s, roll=0.0)
         self.assertEqual(E.dominant(s), "abandonment_fear")
         self.assertIn("frightened", E.tone(s))
-        self.assertEqual(E.expression(s), "worried")
+        self.assertEqual(E.expression(s), "nervous")  # new art: "worried" is now "nervous"
         self.assertTrue(E.upset(s))
 
     def test_feelings_fade_toward_baseline(self):

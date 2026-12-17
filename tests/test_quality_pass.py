@@ -6,7 +6,7 @@ os.environ["PROVIDER"] = "mock"
 
 from unittest import mock
 from app import game, llm, mansion as M, relationship as R
-from app.sprites import EXPRESSIONS, SCENES
+from app.sprites import SCENES
 from tests import bots
 
 PUBLIC = Path(__file__).resolve().parent.parent / "Mira_figma" / "public"
@@ -225,16 +225,17 @@ class RegressionTests(unittest.TestCase):
 
 
 class SpriteTests(unittest.TestCase):
-    def test_every_sprite_path_exists(self):
-        paths = [p for _, p in EXPRESSIONS.values()] + list(SCENES.values())
-        missing = [p for p in paths if not (PUBLIC / p.lstrip("/")).is_file()]
-        self.assertEqual(missing, [])
+    def test_every_sprite_id_is_in_the_manifest(self):
+        from app import sprites
+        self.assertEqual(sprites.check(), [])
 
-    def test_moods_match_frontend_full_body_sprites(self):
-        for mood, _ in EXPRESSIONS.values():
+    def test_title_screen_mood_sprites_still_exist(self):
+        # The title screen keeps its own art; line["mood"] is still one of the five old moods.
+        from app import sprites
+        for mood in sprites.MOOD_OF:
             self.assertTrue((PUBLIC / "assets" / f"mira-{mood}.png").is_file(), mood)
 
-    def test_every_activity_has_a_scene(self):
+    def test_every_activity_has_a_presentation(self):
         s = game.new_game("scenes", "Bot", seed=1)
         M.advance(s, 3)
         seen = set()

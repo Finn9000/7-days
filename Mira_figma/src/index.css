@@ -63,19 +63,7 @@
 .menu-mira .mira-aura { opacity: .75; }
 .version { position: absolute; z-index: 5; right: 24px; bottom: 18px; color: #564b55; font-size: 9px; letter-spacing: .12em; text-transform: uppercase; }
 
-.game-screen {
-  background:
-    linear-gradient(180deg, rgba(10,7,13,.15), rgba(7,5,10,.48)),
-    radial-gradient(ellipse at 53% 27%, rgba(174,53,101,.22), transparent 28%),
-    linear-gradient(90deg, #100d15 0 13%, #241a27 13% 14%, #17121c 14% 46%, #281923 46% 47%, #16121a 47% 86%, #0d0a10 86%);
-}
-.game-screen::before {
-  content: ""; position: absolute; top: 68px; bottom: 0; left: 0; right: 0; opacity: .65;
-  background:
-    linear-gradient(90deg, transparent 0 11%, #07050a 11% 12%, transparent 12% 88%, #07050a 88% 89%, transparent 89%),
-    repeating-linear-gradient(90deg, transparent 0 110px, rgba(255,255,255,.025) 111px, transparent 112px 220px);
-  pointer-events: none;
-}
+.game-screen { background: #09070d; }
 .topbar { position: relative; z-index: 20; height: 68px; display: grid; grid-template-columns: 140px 1fr auto; align-items: center; padding: 0 3%; border-bottom: 1px solid rgba(223,137,177,.16); background: rgba(8,6,10,.88); backdrop-filter: blur(12px); }
 .day-mark { display: flex; align-items: baseline; gap: 7px; color: #897985; }
 .day-mark span { font-size: 9px; letter-spacing: .25em; }
@@ -92,13 +80,28 @@
 .topbar nav em { position: absolute; top: 11px; right: 17px; width: 14px; height: 14px; display: grid; place-items: center; border-radius: 50%; background: #9d204a; color: white; font: normal 8px sans-serif; }
 .stage { position: absolute; inset: 68px 0 0; }
 .stage::after { content: ""; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 -100px 130px #08060b, inset 100px 0 180px rgba(4,3,6,.65), inset -100px 0 180px rgba(4,3,6,.6); }
-.window-glow { position: absolute; width: 26%; height: 64%; left: 14%; top: 5%; border: 8px solid #100d14; box-shadow: 0 0 0 2px #3b2633, 0 0 80px rgba(173,76,131,.15); background: linear-gradient(rgba(19,14,24,.3), rgba(38,18,31,.3)), repeating-linear-gradient(90deg, transparent 0 48%, #100d14 49% 52%, transparent 53%); clip-path: polygon(14% 0, 86% 0, 100% 13%, 100% 100%, 0 100%, 0 13%); }
+/* The room is drawn by its background art (RoomBackdrop); the old CSS window and walls are gone. */
 .room-label { position: absolute; left: 3.5%; top: 7%; color: rgba(255,255,255,.25); writing-mode: vertical-rl; text-transform: uppercase; letter-spacing: .25em; font: 500 9px "DM Sans"; }
 .room-label span { color: #9f385f; margin-bottom: 12px; }
 .mira-wrap { position: absolute; z-index: 3; left: 50%; transform: translateX(-50%); bottom: 21%; width: min(37vw, 500px); height: 86%; }
 .mira-wrap::after { content: ""; position: absolute; z-index: 3; inset: auto -8% -2px; height: 18%; background: linear-gradient(transparent, rgba(9, 7, 12, .92) 80%); pointer-events: none; }
 .mira-aura { position: absolute; z-index: 0; inset: 16% -25% 8%; border-radius: 50%; background: radial-gradient(ellipse, rgba(176, 60, 111, .2), rgba(75, 25, 57, .08) 43%, transparent 70%); filter: blur(20px); }
 .mira-sprite { position: relative; z-index: 1; display: block; width: 100%; height: 100%; object-fit: contain; object-position: center bottom; filter: contrast(1.08) brightness(.86) saturate(.9) drop-shadow(0 18px 28px rgba(3, 1, 5, .9)) drop-shadow(0 0 12px rgba(178, 61, 112, .15)); transition: filter .4s, opacity .25s; }
+
+/* ---- Room backgrounds and the one central Mira (images chosen by the backend) ---- */
+.room-backdrop { position: absolute; inset: 0; z-index: 0; overflow: hidden; background: #09070d; }
+.room-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 40%; }
+.room-shade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, rgba(8,6,10,.42) 0%, rgba(8,6,10,.08) 22%, rgba(8,6,10,.08) 48%, rgba(8,6,10,.72) 78%, rgba(8,6,10,.94) 100%), radial-gradient(ellipse at 50% 45%, transparent 45%, rgba(5,3,7,.5) 100%); }
+.room-bg.entering, .mira-figure.entering { animation: stage-in .36s ease-out both; }
+.room-bg.leaving, .mira-figure.leaving { animation: stage-out .36s ease-in both; }
+@keyframes stage-in { from { opacity: 0; } }
+@keyframes stage-out { to { opacity: 0; } }
+/* Every pose is drawn at the same body height: --fig-scale comes from the manifest (seated and lying poses are smaller). */
+.central-mira { position: absolute; z-index: 3; left: 0; right: 0; bottom: 20%; height: 76%; pointer-events: none; }  /* top stays clear of the top bar: horns are never cut */
+.mira-figure { position: absolute; left: 50%; bottom: 0; height: calc(100% * var(--fig-scale, 1)); max-width: 96vw; transform: translateX(-50%); }
+.mira-figure::after { content: ""; position: absolute; z-index: 3; inset: auto -8% -2px; height: 16%; background: linear-gradient(transparent, rgba(9, 7, 12, .9) 80%); pointer-events: none; }
+.mira-figure .mira-sprite { filter: drop-shadow(0 18px 28px rgba(3, 1, 5, .85)) drop-shadow(0 0 14px rgba(178, 61, 112, .18)); }
+.mira-figure.layout-lying::after, .mira-figure.layout-seated::after { height: 10%; }
 
 .dialogue-area { position: absolute; z-index: 10; inset: auto 4.5% 3% 4.5%; display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(260px, .75fr); gap: 12px 18px; }
 .quick-stats { position: absolute; right: 0; top: -34px; display: flex; gap: 10px; }
@@ -171,17 +174,6 @@
 .toast { position: absolute; z-index: 30; right: 24px; top: 84px; padding: 13px 18px; color: #ead9e2; border: 1px solid #6f2b48; background: rgba(31,13,23,.96); box-shadow: 0 12px 30px #050307; font-size: 11px; }
 .toast span { display: block; margin-top: 3px; color: #825c70; font-size: 7px; text-transform: uppercase; }
 
-.ending-screen { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; background: radial-gradient(circle at 50% 40%, #391525, #09070c 55%); }
-.ending-screen::before { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 200px #030204; }
-.ending-screen > * { position: relative; z-index: 2; }
-.ending-screen h2 { margin: 8px 0; color: #fff1f8; font: 600 clamp(45px, 7vw, 92px)/1 "Cormorant Garamond"; letter-spacing: .06em; }
-.ending-mark { color: #b72d5c; font: 700 44px "Cormorant Garamond"; }
-.ending-screen p:not(.ending-kicker) { max-width: 520px; color: #b7a5af; font: italic 18px/1.5 "Cormorant Garamond"; }
-.ending-screen small { color: #6c5e67; }
-.ending-screen button { margin-top: 36px; padding: 12px 28px; color: #e6a1bf; border: 1px solid #713047; background: transparent; text-transform: uppercase; letter-spacing: .18em; font-size: 9px; }
-.ending-escape { background: radial-gradient(circle at 50% 35%, #394052, #090b10 58%); }
-.ending-devotion { background: radial-gradient(circle at 50% 35%, #55213a, #0c0710 58%); }
-.ending-failure { background: radial-gradient(circle at 50% 35%, #390d16, #050305 58%); }
 
 @media (max-width: 800px) {
   .game-shell { min-height: 560px; }
@@ -196,7 +188,7 @@
   .free-text { display: none; }
   .quick-stats { display: none; }
   .dialogue-box { min-height: 100px; }
-  .mira-wrap { width: 52vw; bottom: 32%; }
+  .central-mira { bottom: 30%; height: 62%; }
   .room-grid { grid-template-columns: repeat(2, 1fr); }
   .inventory-grid { grid-template-columns: repeat(2, 1fr); }
 }
@@ -218,7 +210,6 @@
 .menu-error { margin-top: 14px; color: #e58fb2; font-size: 11px; }
 .mira-away { position: absolute; z-index: 3; left: 50%; top: 34%; transform: translateX(-50%); text-align: center; color: #9c8b96; font: italic 22px "Cormorant Garamond"; }
 .mira-away small { display: block; margin-top: 6px; color: #6d5d68; font: 9px "DM Sans"; letter-spacing: .2em; text-transform: uppercase; }
-.scene-card { position: absolute; z-index: 4; right: 4.5%; top: 6%; width: min(300px, 26vw); object-fit: contain; border: 1px solid rgba(223,137,177,.3); outline: 6px solid rgba(10,7,12,.85); background-color: #1c121a; box-shadow: 0 18px 40px #050307, 0 0 30px rgba(176,60,111,.15); }
 .dialogue-box .initiated { margin: 0 0 4px; color: #b5577f; font: 600 9px "DM Sans"; letter-spacing: .14em; text-transform: uppercase; }
 .dialogue-box .feeling { margin: 8px 0 0; color: #8f7584; font: italic 12px/1.4 "Cormorant Garamond"; }
 .mem-list.moments p.suspected { color: #a99aa3; font-style: italic; }
@@ -247,9 +238,133 @@
 .mem-list span { margin-right: 8px; color: #93415f; font: 8px "DM Sans"; text-transform: uppercase; letter-spacing: .1em; }
 .mem-list button { margin-left: 8px; border: 0; background: transparent; color: #825c70; font-size: 8px; text-decoration: underline; text-transform: uppercase; }
 .muted { color: #6c5e67 !important; font: italic 12px "Cormorant Garamond"; }
-.ending-art { width: min(400px, 60vw); max-height: 38vh; margin: 14px 0 6px; border: 1px solid rgba(223,137,177,.3); background-color: #1c121a; box-shadow: 0 20px 60px #030204, 0 0 50px rgba(176,60,111,.2); }
-.ending-art.scene-art { width: auto; height: min(38vh, 300px); }
 .scene-art { background-repeat: no-repeat; filter: brightness(1.08) contrast(1.04); animation: art-in .35s ease-out; }
 @keyframes art-in { from { opacity: 0; transform: translateY(4px); } }
 .phase-night .stage { filter: brightness(.82) saturate(.9); }
-@media (max-width: 800px) { .mind-grid { grid-template-columns: 1fr; } .scene-card { display: none; } }
+@media (max-width: 800px) { .mind-grid { grid-template-columns: 1fr; } }
+
+
+/* ==== Ending cinematic (EndingCinematic.tsx) ==========================================
+   Base styles are the finished frame; animations only animate *from* hidden, so with motion
+   turned off every ending is complete and readable. Effects never take pointer events. */
+.cinematic { background: #050306; isolation: isolate; }
+.cine-bg, .cine-black { position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; object-fit: cover; }
+.cine-black { background: #030204; }
+.cine-shade { position: absolute; inset: 0; z-index: 1; background: linear-gradient(180deg, rgba(8,6,10,.3), rgba(8,6,10,.12) 40%, rgba(8,6,10,.85) 85%, #08060b); }
+.lead-figure { position: absolute; z-index: 2; left: 50%; bottom: 0; height: 94%; max-width: 100vw; transform: translateX(-50%); animation: stage-in .5s ease-out both; }
+.lead-figure img { display: block; width: 100%; height: 100%; object-fit: contain; object-position: center bottom; filter: drop-shadow(0 20px 40px rgba(3,1,5,.9)); }
+.lead-figure.layout-closeup { inset: 0; height: 100%; width: 100%; transform: none; }
+.lead-figure.layout-closeup img { object-fit: cover; object-position: center; }
+.lead-caption { position: absolute; z-index: 4; left: 50%; bottom: 6%; width: min(760px, 90vw); transform: translateX(-50%); padding: 22px 28px; text-align: center; border: 1px solid rgba(222,147,183,.24); background: linear-gradient(115deg, rgba(13,9,16,.94), rgba(24,12,21,.9)); animation: copy-in .6s .2s ease-out both; }
+.lead-caption p { margin: 0 0 14px; color: #f4eaf0; font: italic 500 clamp(17px, 1.6vw, 22px)/1.5 "Cormorant Garamond"; }
+.lead-caption button { padding: 10px 26px; color: #f0b0cd; border: 1px solid #79314e; background: #32131f; font-size: 10px; letter-spacing: .16em; text-transform: uppercase; }
+
+.ending-fx { position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; }
+.ending-fx > *, .ending-fx svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+/* final composition */
+.ending-screen { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 5vh; text-align: center; }
+.ending-screen .ending-cg { position: absolute; z-index: 0; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 35%; animation: cg-in 1.6s ease-out both; }
+.ending-screen::before { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(180deg, rgba(5,3,7,.05) 30%, rgba(5,3,7,.6) 62%, rgba(5,3,7,.94) 100%); box-shadow: inset 0 0 160px rgba(3,2,4,.8); }
+.ending-copy { position: relative; z-index: 3; display: flex; flex-direction: column; align-items: center; max-width: min(780px, 92vw); text-shadow: 0 2px 12px #000; }
+.ending-copy .ending-kicker { animation: copy-in .9s .6s ease-out both; }
+.ending-title { margin: 8px 0 2px; color: #fff1f8; font: 600 clamp(40px, 6vw, 84px)/1.02 "Cormorant Garamond"; letter-spacing: .05em; animation: title-in 1.6s 1s cubic-bezier(.2,.7,.2,1) both; }
+.ending-mark { color: #b72d5c; font: 700 30px "Cormorant Garamond"; animation: copy-in 1s 1.5s ease-out both; }
+.ending-text { max-width: 600px; margin: 6px 0; color: #e3d3dc; font: italic 18px/1.5 "Cormorant Garamond"; animation: copy-in 1.1s 1.9s ease-out both; }
+.ending-cause { color: #b49aa8; animation: copy-in 1s 2.3s ease-out both; }
+.ending-exit { margin-top: 22px; padding: 12px 28px; color: #f0b3cf; border: 1px solid #7b3550; background: rgba(12,8,14,.78); text-transform: uppercase; letter-spacing: .18em; font-size: 10px; cursor: pointer; animation: copy-in .9s 2.6s ease-out both; }
+.ending-exit:hover, .ending-exit:focus-visible { color: #fff; border-color: #c2557f; background: rgba(60,16,32,.85); outline: none; }
+.ending-screen.revisit * { animation-delay: 0s !important; }
+
+@keyframes cg-in { from { opacity: 0; transform: scale(1.04); } }
+@keyframes title-in { from { opacity: 0; letter-spacing: .3em; filter: blur(8px); } }
+@keyframes copy-in { from { opacity: 0; transform: translateY(8px); } }
+
+/* -- blood: the two killing endings -- */
+.cine-blood.phase-transition { animation: fx-shake .5s .95s both; }
+.cine-blood.phase-transition .lead-figure { animation: fx-tension 1s ease-in both; }
+.cine-blood .fx-flash { background: radial-gradient(circle at 50% 45%, rgba(255,214,214,.55), rgba(150,0,24,.5) 55%, rgba(20,0,4,.7)); opacity: 0; }
+.cine-blood.phase-transition .fx-flash { animation: fx-flash .55s .95s ease-out both; }
+.fx-blob, .fx-drip, .fx-spatter { transform-box: fill-box; }
+.fx-spatter { transform-origin: center; opacity: .8; }
+.cine-blood.phase-transition .fx-spatter { animation: fx-spat .35s cubic-bezier(.1,.9,.3,1) both; }
+.fx-blood.settled .fx-spatter { opacity: .35; }
+@keyframes fx-spat { from { transform: scale(0); opacity: 0; } to { transform: scale(1); opacity: .9; } }
+.fx-blob { transform-origin: center; }
+.fx-drip { transform-origin: top; }
+.cine-blood.phase-transition .fx-blob { animation: fx-spread 2.6s cubic-bezier(.15,.75,.25,1) both; }
+.cine-blood.phase-transition .fx-drip { animation: fx-drip 2.6s cubic-bezier(.4,0,.6,1) both; }
+.cine-blood .fx-veil { background: radial-gradient(circle at 50% 50%, rgba(46,0,10,.9), #0b0004 70%); opacity: 0; }
+.cine-blood.phase-transition .fx-veil { animation: fx-veil 1.7s 2.5s ease-in both; }
+.fx-blood.settled .fx-stain { opacity: .6; }
+.fx-blood.settled .fx-blob { transform: scale(.62); }
+.fx-blood.settled .fx-drip { opacity: .55; }
+.cine-blood.phase-final .fx-veil { animation: fx-unveil 2s ease-out both; }
+.cine-blood .ending-title { color: #f6d9df; text-shadow: 0 0 24px rgba(160,0,30,.7), 0 2px 10px #000; }
+.cine-blood .ending-kicker, .cine-blood .ending-mark { color: #d2445f; }
+@keyframes fx-tension { from { transform: translateX(-50%) scale(1); filter: brightness(1); } to { transform: translateX(-50%) scale(1.05); filter: brightness(.8) contrast(1.15); } }
+.cine-blood .lead-figure.layout-closeup { animation-name: fx-tension-full; }
+@keyframes fx-tension-full { from { transform: scale(1); } to { transform: scale(1.06); filter: brightness(.8) contrast(1.15); } }
+@keyframes fx-shake { 0%,100% { transform: none; } 15% { transform: translate(-14px, 8px); } 30% { transform: translate(12px, -10px); } 45% { transform: translate(-9px, 6px); } 60% { transform: translate(7px, -4px); } 80% { transform: translate(-3px, 2px); } }
+@keyframes fx-flash { 0% { opacity: 0; } 18% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes fx-spread { from { transform: scale(0); opacity: 0; } 20% { opacity: 1; } to { transform: scale(1.55); opacity: 1; } }
+@keyframes fx-drip { from { transform: scaleY(0); opacity: 0; } 20% { opacity: 1; } }
+@keyframes fx-veil { to { opacity: 1; } }
+@keyframes fx-unveil { from { opacity: 1; } to { opacity: 0; } }
+
+/* -- chains: Never Leave (captivity, no blood) -- */
+.cine-chains .fx-dark { background: radial-gradient(ellipse at 50% 45%, rgba(10,5,14,.45) 15%, rgba(5,2,8,.96) 72%); }
+.cine-chains.phase-transition .lead-figure img { animation: fx-dim 3.4s ease-in both; }
+.cine-chains.phase-transition .fx-dark { animation: fx-close 3.4s ease-in both; }
+.fx-chain { opacity: .85; }
+.fx-link { fill: none; stroke: #5f5766; stroke-width: 11; stroke-dasharray: 520; filter: drop-shadow(0 0 2px rgba(190,170,200,.35)) drop-shadow(0 8px 10px #000); }
+.cine-chains.phase-transition .fx-link { animation: fx-draw 1.4s ease-in-out both; }
+.fx-chains.settled .fx-chain { opacity: .1; }
+.fx-chains.settled .fx-dark { opacity: .35; }
+.cine-chains .ending-title { color: #ece2ee; text-shadow: 0 0 22px rgba(90,60,110,.6), 0 2px 10px #000; }
+.cine-chains .ending-kicker, .cine-chains .ending-mark { color: #b28fc0; }
+@keyframes fx-dim { to { filter: brightness(.35) saturate(.6) drop-shadow(0 20px 40px #000); } }
+@keyframes fx-close { from { opacity: 0; transform: scale(1.6); } }
+@keyframes fx-draw { from { stroke-dashoffset: 520; opacity: 0; } 20% { opacity: 1; } }
+
+/* -- warm / bright / bittersweet light -- */
+.fx-embrace .fx-glow { background: radial-gradient(circle at 50% 40%, rgba(255,190,160,.55), rgba(255,140,150,.18) 45%, transparent 70%); mix-blend-mode: screen; }
+.cine-embrace.phase-transition .fx-glow { animation: fx-warm 2.6s ease-in-out both; }
+.cine-embrace.phase-transition .lead-figure img { animation: fx-soften 2.6s ease-in both; }
+.fx-embrace.settled .fx-glow { opacity: .5; animation: fx-breathe 6s ease-in-out infinite alternate; }
+.cine-embrace .ending-title { color: #ffeaf0; text-shadow: 0 0 26px rgba(255,150,170,.55), 0 2px 10px #000; }
+.cine-embrace .ending-kicker, .cine-embrace .ending-mark { color: #f2a5bd; }
+@keyframes fx-warm { from { opacity: 0; } 70% { opacity: 1; } to { opacity: 1; background-color: rgba(60,20,30,.6); } }
+@keyframes fx-soften { to { filter: blur(3px) brightness(1.15) drop-shadow(0 20px 40px #000); } }
+@keyframes fx-breathe { from { opacity: .35; } to { opacity: .6; } }
+
+.fx-dawn .fx-glow { background: radial-gradient(ellipse at 50% 55%, rgba(255,248,232,.98), rgba(255,205,160,.75) 30%, rgba(250,150,170,.25) 60%, transparent 85%); }
+.cine-dawn.phase-transition .fx-glow { animation: fx-dawn 3s cubic-bezier(.5,0,.3,1) both; }
+.fx-dawn.settled .fx-glow { opacity: .12; animation: fx-dawn-out 2.4s ease-out both; }
+.cine-dawn .ending-title { color: #fff7ea; text-shadow: 0 0 26px rgba(255,190,120,.6), 0 2px 10px #000; }
+.cine-dawn .ending-kicker, .cine-dawn .ending-mark { color: #f5c88f; }
+@keyframes fx-dawn { from { opacity: 0; transform: scale(.15); } to { opacity: 1; transform: scale(2.2); } }
+@keyframes fx-dawn-out { from { opacity: 1; } }
+
+.fx-farewell .fx-glow { background: radial-gradient(ellipse at 30% 40%, rgba(240,190,230,.5), rgba(170,120,200,.2) 45%, transparent 75%); mix-blend-mode: screen; }
+.cine-farewell.phase-transition .fx-glow { animation: fx-warm 2.8s ease-in-out both; }
+.cine-farewell.phase-transition .lead-figure img { animation: fx-fade-away 2.8s ease-in both; }
+.fx-farewell.settled .fx-glow { opacity: .45; }
+.fx-petal { position: absolute !important; inset: auto; top: -4%; width: 12px !important; height: 9px !important; border-radius: 70% 0 70% 0; background: rgba(240,150,190,.75); animation: fx-petal 9s linear infinite; }
+.cine-farewell .ending-title { color: #fde6f1; text-shadow: 0 0 24px rgba(220,140,200,.55), 0 2px 10px #000; }
+.cine-farewell .ending-kicker, .cine-farewell .ending-mark { color: #e3a3cf; }
+@keyframes fx-fade-away { to { opacity: .25; filter: saturate(.5) blur(1px) drop-shadow(0 20px 40px #000); } }
+@keyframes fx-petal { from { transform: translate(0, 0) rotate(0); opacity: 0; } 10% { opacity: 1; } to { transform: translate(60px, 108vh) rotate(540deg); opacity: .2; } }
+
+/* reduced motion: no shake, flash, spreading or drifting; the finished frame shows at once */
+.cinematic.reduced *, .cinematic.reduced { animation: none !important; }
+.cinematic.reduced .fx-petal { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .cinematic *, .cinematic { animation: none !important; }
+  .cinematic .fx-petal { display: none; }
+}
+@media (max-width: 760px) {
+  .ending-screen { padding: 0 4vw 4vh; }
+  .ending-text { font-size: 16px; }
+  .ending-mark { font-size: 24px; }
+}

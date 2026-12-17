@@ -1,9 +1,11 @@
 import { FormEvent, useEffect, useState } from "react";
-import SceneArt from "./SceneArt";
+import { CentralMira, RoomBackdrop } from "./StageArt";
+import EndingCinematic from "./EndingCinematic";
 import { api, existingPlayerId, playerId, type ActionResult, type GameView, type Memory, type Mood, type Stats } from "./api";
 
 type Panel = "none" | "status" | "explore" | "inventory" | "countdown" | "mind";
 
+// Title screen only: it keeps its own Mira artwork. Gameplay draws what the backend sends (StageArt).
 const spriteSources: Record<Mood, string> = {
   happy: "/assets/mira-happy.png",
   affectionate: "/assets/mira-affectionate.png",
@@ -45,14 +47,6 @@ function StatBar({ label, value, tone }: { label: string; value: number; tone: s
       <div className="stat-track"><i style={{ width: `${value}%`, background: tone }} /></div>
     </div>
   );
-}
-
-function moodFromStats(view: GameView): Mood {
-  const s = view.stats;
-  if (s.trust < 20 || s.obsession >= 75) return "obsessive";
-  if (s.suspicion >= 55) return "suspicious";
-  if (s.affection >= 60) return "affectionate";
-  return "happy";
 }
 
 function deltaText(deltas?: Partial<Stats>) {
@@ -164,26 +158,16 @@ export default function App() {
   }
 
   if (view.ending) {
-    const e = view.ending;
-    return (
-      <main className={`game-shell ending-screen ending-${e.type}`}>
-        <p className="ending-kicker">{e.type} ending</p>
-        <h2>{e.title}</h2>
-        {view.last_line?.portrait && <SceneArt className="ending-art" src={view.last_line.portrait} />}
-        <div className="ending-mark">VII</div>
-        <p>{e.text}</p>
-        <small>{e.cause}</small>
-        <button onClick={() => { setScreen("menu"); setHasSave(false); setView(null); }}>Return to title</button>
-      </main>
-    );
+    // Back to the title: the save keeps its ending (nothing is written), and Continue stays disabled
+    // because the save is finished. Only Begin starts another playthrough.
+    return <EndingCinematic key={view.ending.key} ending={view.ending} storageKey={`${sid ?? "local"}:${view.ending.key}`}
+      onExit={() => { setScreen("menu"); setHasSave(false); setView(null); }} />;
   }
 
   const v = view;
   const line = v.last_line;
-  // Full-body sprite only when she is here and awake; asleep or elsewhere shows her activity instead.
-  const showMira = v.mira.present && v.mira.awake;
-  const sceneImage = v.mira_spoke !== false && line?.portrait ? line.portrait : v.mira.scene;
-  const mood: Mood = showMira && line && v.mira_spoke !== false ? line.mood : moodFromStats(v);
+  // The backend chose the one central Mira (or none): activity pose, fresh expression, or resting face.
+  const stageMira = v.stage?.mira ?? null;
   const night = v.clock.phase === "night";
   const miraRoom = v.rooms.find((r) => r.mira_here && !r.current);
   const dayLabel = v.ultimatum_active ? v.clock.day : 0;
@@ -204,16 +188,15 @@ export default function App() {
       </header>
 
       <section className="stage">
-        <div className="window-glow" />
+        <RoomBackdrop image={v.stage?.background ?? null} />
         <div className="room-label"><span>現在地</span>{v.room.name}</div>
-        {panel === "none" && showMira && <Mira mood={mood} />}
-        {panel === "none" && !showMira && (
+        <CentralMira image={panel === "none" ? stageMira : null} label={stageMira ? `Mira, ${v.mira.label}` : undefined} />
+        {panel === "none" && !stageMira && (
           <div className="mira-away">
             <p>Mira is {v.mira.label}.</p>
-            <small>{v.mira.present ? "Right here" : v.mira.location}</small>
+            <small>{v.mira.location}</small>
           </div>
         )}
-        {panel === "none" && sceneImage && <SceneArt key={sceneImage} className="scene-card" src={sceneImage} />}
 
         {panel === "status" && (
           <section className="panel status-panel">
