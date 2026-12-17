@@ -5,7 +5,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -174,6 +174,64 @@ def save_status(player_id: str):
 def delete_save(player_id: str):
     delete_expedition(player_id)
     return {"ok": True}
+
+
+class Speak(BaseModel):
+    session_id: str = Field(min_length=4, max_length=80)
+    line_id: str = Field(min_length=4, max_length=40)
+
+
+class Preview(BaseModel):
+    preset: str = Field(default="neutral", max_length=20)
+
+
+def _voice_answer(make):
+    """Audio stream, or a small JSON failure the game shows as 'voice unavailable' (never an exception)."""
+    from . import voice
+    try:
+        chunks, ctype, cache = make()
+    except voice.VoiceError as e:
+        return JSONResponse({"ok": False, "error": e.kind}, status_code=503 if e.kind != "empty" else 422,
+                            headers={"Cache-Control": "no-store"})
+    return StreamingResponse(chunks, media_type=ctype, headers={"Cache-Control": "no-store", "X-Voice-Cache": cache})
+
+
+@app.get("/api/voice/status")
+def voice_status():
+    from . import voice
+    return voice.status()
+
+
+@app.post("/api/voice/speak")
+def voice_speak(req: Speak):
+    """Speak Mira's current line. The browser names the line; the server supplies its text and voice settings,
+    so only approved Mira dialogue is ever sent to the voice service (never the player's words, never endings)."""
+    from . import voice
+    line = (_session(req.session_id)["state"].get("last_line") or {})
+    if (line.get("line_id") != req.line_id or line.get("speaker") != "Mira" or line.get("ending")
+            or not line.get("voice")):
+        return JSONResponse({"ok": False, "error": "not_speakable"}, status_code=409)
+    v = line["voice"]
+    return _voice_answer(lambda: voice.speak(line["text"], v["preset"], v["settings"]))
+
+
+@app.post("/api/voice/preview")
+def voice_preview(req: Preview):
+    """The settings test button: a fixed sample line in one of the allowed presets."""
+    from . import voice, voice_presets as VP
+    preset = req.preset if req.preset in voice.PREVIEW_LINES else "neutral"
+    p = VP.PRESETS[preset]
+    settings = {"stability": p[0], "similarity_boost": p[1], "style": p[2], "speed": p[3]}
+    return _voice_answer(lambda: voice.speak(voice.PREVIEW_LINES[preset], preset, settings))
+
+
+@app.get("/api/dev/expressions", include_in_schema=False)
+def dev_expressions():
+    """Expression preview data for developers. 404 unless SEVEN_DAYS_DEV=1 (players never see it)."""
+    from . import devtools
+    if not devtools.enabled():
+        raise HTTPException(404, "Not found")
+    return devtools.expressions()
 
 
 # Serve the built React app (npm run build in Mira_figma) from the same origin.

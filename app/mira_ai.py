@@ -6,6 +6,7 @@ falls back to code-side defaults so the game always keeps going.
 """
 import hashlib
 
+from . import voice_presets as VP
 from . import checks, daily_life, initiative, llm, persona
 from . import dialogue_rules as D
 from . import emotion as E
@@ -242,13 +243,17 @@ def speak(state, player_text, key, context=None, memories=(), fill=None):
     ai = source == "ai"
     emotion, expression = choose_face(state, line_key, data.get("expression") if ai else None,
                                       data.get("emotion") if ai else None)
+    # One decision for face and voice: line emotion reconciled with her words, her mood and recent history.
+    decision = EM.decide(state, line_key, emotion, expression, text, source)
+    emotion, expression = decision["label"], decision["face"]
     remember = []
     candidates = data.get("remember") if isinstance(data.get("remember"), list) else []
     for item in (candidates[:2] if source == "ai" else []):
         item = D.clean(item)[:140]
         if item and not D.is_small_talk(item) and not any(s in item.lower() for s in D.SENSITIVE):
             remember.append(item)
-    return {"text": text, "expression": expression, "emotion": emotion, "intent": data.get("intent"),
+    return {"text": text, "expression": expression, "emotion": emotion, "feeling": decision["feeling"],
+            "delivery": decision["delivery"], "intent": data.get("intent"),
             "remember": remember, "source": source, "flags": flags, "line_key": line_key}
 
 
@@ -256,7 +261,14 @@ def line_payload(state, said, scene=None):
     """The line as stored and sent: a validated expression id, its emotion, and the story scene if any."""
     expression = SP.normalize(said["expression"]) or "neutral"
     img = SP.expression_image(expression)
+    delivery = said.get("delivery") or EM.FACES.get(expression, EM.FACES["neutral"])[6]
+    # The line's id names it for the voice endpoint; its voice settings are fixed now, so a replay sounds the same.
+    seed = f"{state.get('run_id')}-{state.get('action', 0)}-{len(state.get('history', []))}-{said['text']}"
+    line_id = hashlib.sha1(seed.encode("utf-8")).hexdigest()[:16]
+    voice = VP.settings_for(state, delivery, said.get("emotion"))
     return {"speaker": "Mira", "text": said["text"], "expression": expression, "emotion": said.get("emotion"),
+            "feeling": said.get("feeling"), "delivery": delivery,
+            "line_id": line_id, "voice": voice,
             "mood": SP.mood_of(expression), "portrait": img["url"] if img else None,
             "scene": scene if scene in SP.SCENE_POSES else None, "source": said["source"]}
 

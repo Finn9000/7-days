@@ -163,8 +163,9 @@ class CentralMiraTests(unittest.TestCase):
         at(s, "morning", "kitchen"); s["action"] = 5
         out = game.talk(s, pid, "Where were you before this house?")
         m = out["view"]["stage"]["mira"]
-        self.assertEqual(m["kind"], "expression")
-        self.assertEqual(m["id"], f"expression.{s['last_line']['expression']}")
+        # Phase 3: cooking is a held pose, so she keeps cooking while she talks; the face rides along.
+        self.assertEqual((m["kind"], m["id"]), ("activity", "activity.prepare_cook"))
+        self.assertEqual(m["expression"], s["last_line"]["expression"])
         s["action"] += 1  # a later action in which she says nothing: her line is stale now
         v = M.view(s)
         self.assertFalse(v["mira_spoke"])

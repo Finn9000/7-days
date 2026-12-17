@@ -8,7 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "format": "oxfmt",
-    "test:endings": "vite build --config tests/vite.ssr.config.mjs && node --test tests/endings.test.mjs tests/audio.test.mjs tests/layout.test.mjs"
+    "test:endings": "vite build --config tests/vite.ssr.config.mjs && node --test tests/endings.test.mjs tests/audio.test.mjs tests/voice.test.mjs tests/layout.test.mjs"
   },
   "dependencies": {
     "react": "^19.0.0",

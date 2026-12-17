@@ -545,9 +545,20 @@
    "height": 1920,
    "alpha": true,
    "src": "/assets/7-days/expressions/mira_angry.png",
-   "bytes": 2082744,
+   "bytes": 2060289,
    "source": "artsource_prototype/mira_angry.png",
    "transparent_share": 0.4992,
+   "cleaned": {
+    "method": "tools/clean_sprites.py (gap)",
+    "source_sha256": "2a91a47f8495884a930b5cd63cc4bb730bad44e6606fd55e3be7373740f17552",
+    "sha256": "dea64ca970f00aa7608664fecf51ce1da966c0384b6edbe6603694835bca6b70",
+    "counts": {
+     "gap": 2613,
+     "fringe": 193,
+     "regions": 2
+    }
+   },
+   "note": "Repaired copy: leftover white/grey studio background between the boots made transparent (alpha only, colours untouched).",
    "usable": true
   },
   "expression.annoyed": {
@@ -571,9 +582,20 @@
    "height": 1944,
    "alpha": true,
    "src": "/assets/7-days/expressions/mira_blushing_deeply.png",
-   "bytes": 1989814,
+   "bytes": 1965789,
    "source": "artsource_prototype/mira_blushing_deeply.png",
    "transparent_share": 0.4489,
+   "cleaned": {
+    "method": "tools/clean_sprites.py (gap)",
+    "source_sha256": "343c63fb28a7149bede41b16ab8afe9a4dfc5cbd64af50c0229e8ff3c208227d",
+    "sha256": "39770d33f313ae4da4a4fda05c7eee43cce56acc76257d716923c8d9565a8df7",
+    "counts": {
+     "gap": 1782,
+     "fringe": 91,
+     "regions": 1
+    }
+   },
+   "note": "Repaired copy: leftover white/grey studio background between the boots made transparent (alpha only, colours untouched).",
    "usable": true
   },
   "expression.cold": {
@@ -597,9 +619,20 @@
    "height": 1920,
    "alpha": true,
    "src": "/assets/7-days/expressions/mira_crying.png",
-   "bytes": 2082398,
+   "bytes": 2053911,
    "source": "artsource_prototype/mira_crying.png",
    "transparent_share": 0.472,
+   "cleaned": {
+    "method": "tools/clean_sprites.py (gap)",
+    "source_sha256": "0304ad44cf6fdcebe82b1f144770c3ac8705737e007b73784d9cee4c2bc55a08",
+    "sha256": "c8f5eb939870d57824cb0f669c4f59fd321e7e3385a7aded0159e98e3e05fe1d",
+    "counts": {
+     "gap": 1561,
+     "fringe": 161,
+     "regions": 3
+    }
+   },
+   "note": "Repaired copy: leftover white/grey studio background between the boots made transparent (alpha only, colours untouched).",
    "usable": true
   },
   "expression.curious": {
@@ -627,7 +660,7 @@
    "source": "artsource_prototype/mira_disappointed.png",
    "transparent_share": 0.5289,
    "cleaned": {
-    "method": "tools/clean_sprites.py",
+    "method": "tools/clean_sprites.py (holes)",
     "source_sha256": "e3e5688df2a42114df91845764b11505ab832ea2c0a6d834df3cba0c31eceaf1",
     "sha256": "ca818149482b700525c53c719c205b431f5be33e49fc06fe7e947430e8dd91fa",
     "counts": {
@@ -660,9 +693,20 @@
    "height": 1920,
    "alpha": true,
    "src": "/assets/7-days/expressions/mira_grieving.png",
-   "bytes": 2323360,
+   "bytes": 2320616,
    "source": "artsource_prototype/mira_grieving.png",
    "transparent_share": 0.4631,
+   "cleaned": {
+    "method": "tools/clean_sprites.py (gap)",
+    "source_sha256": "d3a6575391fc771b9908af24ffd9787c1c25dd55db6e1374a4c1ffb58afab1da",
+    "sha256": "524346282d4f87e687265e128a59cf70819e115bb65bd15f066f83449f9377df",
+    "counts": {
+     "gap": 2999,
+     "fringe": 179,
+     "regions": 2
+    }
+   },
+   "note": "Repaired copy: leftover white/grey studio background between the boots made transparent (alpha only, colours untouched).",
    "usable": true
   },
   "expression.happy": {
@@ -686,9 +730,20 @@
    "height": 1944,
    "alpha": true,
    "src": "/assets/7-days/expressions/mira_longing.png",
-   "bytes": 2043584,
+   "bytes": 2021143,
    "source": "artsource_prototype/mira_longing.png",
    "transparent_share": 0.4212,
+   "cleaned": {
+    "method": "tools/clean_sprites.py (gap)",
+    "source_sha256": "7740c07265c9d9549aa697b7f54652d5b7228f89ddd9d88979df0e9d018fe9c5",
+    "sha256": "c04466a2233d982f7fd03ddf99905107dcf2825357ae9cd43f315c58c5d6e3e1",
+    "counts": {
+     "gap": 1048,
+     "fringe": 53,
+     "regions": 1
+    }
+   },
+   "note": "Repaired copy: leftover white/grey studio background between the boots made transparent (alpha only, colours untouched).",
    "usable": true
   },
   "expression.loving": {
@@ -712,9 +767,20 @@
    "height": 1920,
    "alpha": true,
    "src": "/assets/7-days/expressions/mira_nervous.png",
-   "bytes": 1891189,
+   "bytes": 1964246,
    "source": "artsource_prototype/mira_nervous.png",
    "transparent_share": 0.4742,
+   "cleaned": {
+    "method": "tools/clean_sprites.py (gap)",
+    "source_sha256": "dd42d298b8e6ca6352168549a2b32d2d7d461be31d8f429178188eda5cfb143d",
+    "sha256": "fcd2a8a55b0139cca802769514b8a9163a66fcb52a8afa6194170ba0e353666a",
+    "counts": {
+     "gap": 2845,
+     "fringe": 156,
+     "regions": 2
+    }
+   },
+   "note": "Repaired copy: leftover white/grey studio background between the boots made transparent (alpha only, colours untouched).",
    "usable": true
   },
   "expression.neutral": {
@@ -755,7 +821,7 @@
    "source": "artsource_prototype/mira_playful.png",
    "transparent_share": 0.6097,
    "cleaned": {
-    "method": "tools/clean_sprites.py",
+    "method": "tools/clean_sprites.py (holes)",
     "source_sha256": "146140f68bbc404f21a400f313d719625ec8767445a7e42126fa71530bbd7eba",
     "sha256": "d50f9c9204f0f3adbc5d0b75a6c11dae882566455f5ef9a715be8fe9e91f965f",
     "counts": {
@@ -775,9 +841,20 @@
    "height": 1942,
    "alpha": true,
    "src": "/assets/7-days/expressions/mira_possessive.png",
-   "bytes": 2899298,
+   "bytes": 2212867,
    "source": "artsource_prototype/mira_possessive.png",
    "transparent_share": 0.4434,
+   "cleaned": {
+    "method": "tools/clean_sprites.py (gap)",
+    "source_sha256": "4a84a3956c5b8ad16dc998cf5d8a8c4dc15000dabacf6f0c5ad6bb4f89dd0aa3",
+    "sha256": "0e3e1fb0f8691bbf43efcc88a834abf667635a23531adf9f55f56077f9330e77",
+    "counts": {
+     "gap": 3049,
+     "fringe": 78,
+     "regions": 1
+    }
+   },
+   "note": "Repaired copy: leftover white/grey studio background between the boots made transparent (alpha only, colours untouched).",
    "usable": true
   },
   "expression.pouting": {
@@ -788,9 +865,20 @@
    "height": 1944,
    "alpha": true,
    "src": "/assets/7-days/expressions/mira_pouting.png",
-   "bytes": 2140502,
+   "bytes": 2109366,
    "source": "artsource_prototype/mira_pouting.png",
    "transparent_share": 0.4597,
+   "cleaned": {
+    "method": "tools/clean_sprites.py (gap)",
+    "source_sha256": "9d0a2b1809272d185ceb841e0a99cf77962b86d20e6b29b076bd05b62e46a443",
+    "sha256": "fd3e6373bcd96148b992f017d31913bde0acc5726e76c2fe3a64fa73551b78da",
+    "counts": {
+     "gap": 1936,
+     "fringe": 103,
+     "regions": 1
+    }
+   },
+   "note": "Repaired copy: leftover white/grey studio background between the boots made transparent (alpha only, colours untouched).",
    "usable": true
   },
   "expression.realizing": {
@@ -801,9 +889,20 @@
    "height": 1920,
    "alpha": true,
    "src": "/assets/7-days/expressions/mira_realizing.png",
-   "bytes": 1865043,
+   "bytes": 1863824,
    "source": "artsource_prototype/mira_realizing.png",
    "transparent_share": 0.4846,
+   "cleaned": {
+    "method": "tools/clean_sprites.py (gap)",
+    "source_sha256": "87df61d931ed74a21b0e4b00e227810ef8951955d751a3bab1bc492892511b9c",
+    "sha256": "ef8dca39bd3d62aa5a12c1f651652eae3f3dfc1dd6d0152e2d67a546939abc6e",
+    "counts": {
+     "gap": 1674,
+     "fringe": 166,
+     "regions": 3
+    }
+   },
+   "note": "Repaired copy: leftover white/grey studio background between the boots made transparent (alpha only, colours untouched).",
    "usable": true
   },
   "expression.sad": {
@@ -844,7 +943,7 @@
    "source": "artsource_prototype/mira_shocked.png",
    "transparent_share": 0.5372,
    "cleaned": {
-    "method": "tools/clean_sprites.py",
+    "method": "tools/clean_sprites.py (holes)",
     "source_sha256": "e2acc855987a09aa8e560df106f88873f7126f031025bec01abd2fd0a78f10c3",
     "sha256": "2bbdd6900a905f6423fa4155e728a5c5cb2703ce342120903d4bbec821eef782",
     "counts": {
@@ -877,9 +976,20 @@
    "height": 1949,
    "alpha": true,
    "src": "/assets/7-days/expressions/mira_smiling_sadistically.png",
-   "bytes": 2354978,
+   "bytes": 2352311,
    "source": "artsource_prototype/mira_smiling_sadistically.png",
    "transparent_share": 0.4285,
+   "cleaned": {
+    "method": "tools/clean_sprites.py (gap)",
+    "source_sha256": "39bbb2976efa2ae656fb4729f44673aef02909542b6113c6ca6e6818ef929af2",
+    "sha256": "c8e7abb8889f69b4664b5ea02c7914526cd94d13bce377d11a5b1a070956a43a",
+    "counts": {
+     "gap": 1398,
+     "fringe": 98,
+     "regions": 1
+    }
+   },
+   "note": "Repaired copy: leftover white/grey studio background between the boots made transparent (alpha only, colours untouched).",
    "usable": true
   },
   "expression.suspicious": {

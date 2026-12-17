@@ -1,4 +1,11 @@
-"""Repair keyed-out holes in three Mira sprites, without touching their colours.
+"""Two alpha-only repairs for Mira's expression sprites, never touching their colours.
+
+A. repair(): keyed-out holes (playful, shocked, disappointed), described below.
+B. clear_gap(): leftover studio background between the boots (Phase 3, found at in-game size in the browser).
+   The background remover missed the region enclosed by the legs, so a white or grey (sometimes checkered)
+   strip shows between her boots in eleven sprites. Only that strip is made transparent: connected, opaque,
+   near-grey bright pixels in the lower 30% of the image whose region crosses the centre line, plus a 2 px
+   anti-aliased fringe whose alpha is lowered by how light it is. RGB is unchanged; no pixel gains opacity.
 
 The background remover that produced mira_playful, mira_shocked and mira_disappointed treated the darkest
 dress shadows as background and made them fully transparent. The painted colour is still stored under
@@ -24,8 +31,16 @@ import pngio  # noqa: E402
 MIN_LEVEL = 3
 REACH = 90
 MAX_PINHOLE = 400
-# The sprites this repair is for (relative to the public assets folder); others are copied untouched.
-TARGETS = ("expressions/mira_playful.png", "expressions/mira_shocked.png", "expressions/mira_disappointed.png")
+# The sprites each repair is for (relative to the public assets folder); others are copied untouched.
+HOLE_TARGETS = ("expressions/mira_playful.png", "expressions/mira_shocked.png", "expressions/mira_disappointed.png")
+GAP_TARGETS = tuple(f"expressions/mira_{n}.png" for n in (
+    "angry", "blushing_deeply", "crying", "grieving", "longing", "nervous", "possessive", "pouting", "realizing",
+    "smiling_sadistically"))
+TARGETS = HOLE_TARGETS + GAP_TARGETS
+GAP_TOP = 0.70      # only the lower 30% of the image (legs and boots)
+GAP_MIN = 80        # smaller light regions are highlights (eyelets, shine), never touched
+GAP_CENTRE = 40     # the region must come within this many px of the vertical centre line
+FRINGE = 2
 
 
 def _reach_masks(op, w, h):
@@ -94,15 +109,68 @@ def repair(w, h, px):
     return out, counts
 
 
-def clean(src, dest):
+def _background_like(px, i):
+    r, g, b, a = px[i * 4:i * 4 + 4]
+    return a >= 100 and min(r, g, b) >= 150 and max(r, g, b) - min(r, g, b) <= 28
+
+
+def clear_gap(w, h, px):
+    """Return (RGBA bytes with the leftover background between the boots made transparent, counts)."""
+    n, y0, cx = w * h, int(h * GAP_TOP), w // 2
+    out = bytearray(px)
+    seen = bytearray(n)
+    cleared = bytearray(n)
+    counts = {"gap": 0, "fringe": 0, "regions": 0}
+    for s in range(y0 * w, n):
+        if seen[s] or not _background_like(px, s):
+            continue
+        stack, region = [s], []
+        seen[s] = 1
+        while stack:
+            i = stack.pop(); region.append(i)
+            x, y = i % w, i // w
+            for m in ((i - 1) if x else -1, (i + 1) if x < w - 1 else -1, (i - w) if y > y0 else -1,
+                      (i + w) if y < h - 1 else -1):
+                if m >= 0 and not seen[m] and _background_like(px, m):
+                    seen[m] = 1; stack.append(m)
+        if len(region) < GAP_MIN or min(abs(i % w - cx) for i in region) > GAP_CENTRE:
+            continue
+        counts["regions"] += 1
+        for i in region:
+            out[i * 4 + 3] = 0; cleared[i] = 1
+        counts["gap"] += len(region)
+    # Anti-aliased edge: light pixels next to the cleared strip lose opacity in proportion to their lightness.
+    ring = cleared
+    for _ in range(FRINGE):
+        nxt = bytearray(n)
+        for i in range(y0 * w, n):
+            if out[i * 4 + 3] == 0 or ring[i]:
+                continue
+            x = i % w
+            if any(0 <= m < n and ring[m] for m in ((i - 1) if x else -1, (i + 1) if x < w - 1 else -1, i - w, i + w)):
+                r, g, b = px[i * 4:i * 4 + 3]
+                light = min(r, g, b)
+                if light >= 90 and max(r, g, b) - light <= 60:
+                    keep = max(0.0, min(1.0, (255 - light) / 165))
+                    out[i * 4 + 3] = min(out[i * 4 + 3], int(round(px[i * 4 + 3] * keep)))
+                    nxt[i] = 1; counts["fringe"] += 1
+        ring = nxt
+    return out, counts
+
+
+def method_for(rel):
+    return "gap" if rel in GAP_TARGETS else "holes"
+
+
+def clean(src, dest, method="holes"):
     w, h, bpp, px = pngio.read(src)
     if bpp != 4:
         raise ValueError(f"{src} has no alpha channel")
-    out, counts = repair(w, h, px)
+    out, counts = (clear_gap if method == "gap" else repair)(w, h, px)
     Path(dest).parent.mkdir(parents=True, exist_ok=True)
     pngio.write(dest, w, h, 4, out)
     return counts
 
 
 if __name__ == "__main__":
-    print(clean(sys.argv[1], sys.argv[2]))
+    print(clean(sys.argv[1], sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else "holes"))

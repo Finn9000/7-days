@@ -44,3 +44,6 @@ Thumbs.db
 .vscode/
 .claude/
 Mira_figma/tests/.build/
+
+# Generated voice audio (ElevenLabs cache)
+.cache/

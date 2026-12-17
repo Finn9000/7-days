@@ -81,6 +81,9 @@ CLEANED_NOTES = {
                                          "at the hem remain.",
 }
 
+GAP_NOTE = ("Repaired copy: leftover white/grey studio background between the boots made transparent "
+            "(alpha only, colours untouched).")
+
 
 def plan():
     """Every asset: (id, category, source path, destination path relative to DEST, layout, scale)."""
@@ -146,11 +149,11 @@ def build(check_only=False):
                 if check_only:
                     problems.append(f"repaired copy out of date: {rel}")
                 else:
-                    counts = clean_sprites.clean(src, dest)
+                    counts = clean_sprites.clean(src, dest, clean_sprites.method_for(rel))
                     copied.append(rel)
                     old = {"counts": counts}
             if dest.is_file():
-                cleaned = {"method": "tools/clean_sprites.py", "source_sha256": sha(src), "sha256": sha(dest),
+                cleaned = {"method": f"tools/clean_sprites.py ({clean_sprites.method_for(rel)})", "source_sha256": sha(src), "sha256": sha(dest),
                            "counts": old.get("counts")}
         elif not check_only and (not dest.is_file() or sha(dest) != sha(src)):
             dest.parent.mkdir(parents=True, exist_ok=True)
@@ -169,7 +172,7 @@ def build(check_only=False):
             entry["note"] = KNOWN_ISSUES[rel]
         if cleaned:
             entry["cleaned"] = cleaned
-            entry["note"] = CLEANED_NOTES[rel]
+            entry["note"] = CLEANED_NOTES.get(rel, GAP_NOTE)
         if cat in ("expression", "activity", "ending_scene") and not (alpha and (a.get("clear") or 0) > 0.05):
             entry.setdefault("note", "Character art without real transparency.")
             entry["usable"] = False

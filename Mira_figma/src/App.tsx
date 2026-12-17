@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useRef, useState } from "react";
 import { CentralMira, RoomBackdrop } from "./StageArt";
 import EndingCinematic from "./EndingCinematic";
 import { audio, ambienceFor } from "./audio";
+import { voice, VOICE_LABEL } from "./voice";
 import { api, existingPlayerId, playerId, type ActionResult, type GameView, type Memory, type Mood, type Stats } from "./api";
 
 type Panel = "none" | "status" | "explore" | "inventory" | "countdown" | "mind";
@@ -88,7 +89,23 @@ export default function App() {
   useEffect(() => { audio.loop("ambience", ambience); }, [ambience]);
   useEffect(() => { if (!view?.ending) audio.loop("music", screen === "menu" ? "music.title" : "music.days"); }, [screen, view?.ending]);
   const spoke = view?.last_line ? `${view.last_line.action ?? ""}:${view.mira_spoke}` : null;
-  useEffect(() => { if (spoke && inGame) audio.play(view?.mira_spoke ? "voice.mira" : "voice.narration"); }, [spoke]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (spoke && inGame && !(view?.mira_spoke && voice.active)) audio.play(view?.mira_spoke ? "voice.mira" : "voice.narration");
+  }, [spoke]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Mira's spoken voice (src/voice.ts): off unless the server has it configured. One request per new line;
+  // rerenders never replay, a newer line cancels the older one, and leaving the game or an ending stops it.
+  const [voiceState, setVoiceState] = useState(voice.state);
+  const [voiceSettings, setVoiceSettings] = useState(voice.settings);
+  const [voiceAvailable, setVoiceAvailable] = useState(false);
+  useEffect(() => {
+    void voice.init();
+    return voice.subscribe(() => { setVoiceState(voice.state); setVoiceSettings(voice.settings); setVoiceAvailable(voice.available); });
+  }, []);
+  const speakable = inGame && view?.mira_spoke && view.last_line?.speaker === "Mira" && !view.last_line?.ending
+    ? view.last_line?.line_id : null;
+  useEffect(() => { if (speakable && sid) void voice.say(sid, speakable); }, [speakable]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!inGame) voice.reset(); }, [inGame]);
 
   useEffect(() => {
     if (!toast) return;
@@ -132,6 +149,7 @@ export default function App() {
   }
 
   async function begin() {
+    voice.reset();
     localStorage.setItem("sevenDays.name", name);
     await run(() => api.newGame(playerId(), name.trim() || "Guest"));
     setPanel("none");
@@ -186,6 +204,18 @@ export default function App() {
               <label><input type="checkbox" checked={soundSettings.gentle} onChange={(e) => audio.update({ gentle: e.target.checked })} /> Gentle sound</label>
             </div>
           )}
+          {voiceAvailable ? (
+            <div className="sound-settings voice-settings" aria-label="Mira's voice">
+              <label><input type="checkbox" checked={voiceSettings.enabled} onChange={(e) => voice.update({ enabled: e.target.checked })} /> Mira's voice</label>
+              <button onClick={() => voice.update({ muted: !voiceSettings.muted })} aria-pressed={voiceSettings.muted} disabled={!voiceSettings.enabled}>
+                {voiceSettings.muted ? "Voice muted" : "Voice on"}</button>
+              <label>Voice volume <input type="range" min={0} max={1} step={0.05} value={voiceSettings.volume} disabled={!voiceSettings.enabled}
+                onChange={(e) => voice.update({ volume: Number(e.target.value) })} /></label>
+              <button onClick={() => void voice.preview("loving")} disabled={!voiceSettings.enabled || voiceState === "loading"}>
+                {voiceState === "loading" ? "Loading…" : "Test voice"}</button>
+              {voiceState === "failed" && <small>Voice unavailable right now. The game plays in text.</small>}
+            </div>
+          ) : <p className="voice-note">Mira's voice: text only</p>}
           {toast && <p className="menu-error">{toast}</p>}
           <p className="content-note">Contains themes of psychological horror and obsession</p>
         </div>
@@ -366,6 +396,17 @@ export default function App() {
             {v.narration && <p className="narration">{v.narration}</p>}
             {v.mira_spoke !== false && line?.initiated && <p className="initiated">Mira speaks first</p>}
             {v.mira_spoke !== false && line && <p>“{line.text}”</p>}
+            {voice.active && v.mira_spoke && line?.line_id && line.speaker === "Mira" && (
+              <div className={`voice-controls voice-${voiceState}`} aria-label="Mira's voice">
+                <span role="status">{VOICE_LABEL[voiceState]}</span>
+                <button onClick={() => voice.replay()} aria-label="Replay line" title="Replay line">▶</button>
+                {(voiceState === "speaking" || voiceState === "loading") && (
+                  <button onClick={() => voice.skip()} aria-label="Skip voice" title="Skip voice">■</button>)}
+                <button onClick={() => voice.update({ muted: !voiceSettings.muted })} aria-pressed={voiceSettings.muted}
+                  aria-label={voiceSettings.muted ? "Unmute voice" : "Mute voice"} title={voiceSettings.muted ? "Unmute voice" : "Mute voice"}>
+                  {voiceSettings.muted ? "🔇" : "🔊"}</button>
+              </div>
+            )}
             {v.mira.feeling && !busy && <p className="feeling">{v.mira.feeling}</p>}
             {busy && <p className="thinking">Mira is thinking…</p>}
           </div>

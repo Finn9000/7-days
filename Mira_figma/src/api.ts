@@ -12,7 +12,14 @@ export type Line = {
   portrait?: string | null; source: string; initiated?: boolean;
   /** The game action this line belongs to (fresh when it equals the current one). */
   action?: number;
+  /** Names the line for the voice endpoint (the server keeps its text and voice settings). */
+  line_id?: string;
+  /** Her inner feeling and the delivery preset chosen with the face (one decision for both). */
+  feeling?: string | null; delivery?: string;
+  voice?: { preset: string };
+  ending?: string;
 };
+export type VoiceStatus = { available: boolean; reason: string; model_id: string | null; output_format: string | null };
 /** One image chosen and validated by the backend (ids and paths come from the art manifest). */
 export type StageImage = {
   id: string; url: string; layout: "standing" | "seated" | "lying" | "crouching" | "closeup" | "fullframe";
@@ -83,6 +90,7 @@ export const api = {
   health: () => request<{ ok: boolean; ai: { provider: string; model: string | null; last_error: string | null } }>("/health"),
   newGame: (player_id: string, player_name: string) => request<ActionResult>("/game/new", "POST", { player_id, player_name }),
   saveStatus: (player_id: string) => request<{ exists: boolean; ended: boolean; ending_presented: boolean }>(`/save/${encodeURIComponent(player_id)}`),
+  voiceStatus: () => request<VoiceStatus>("/voice/status"),
   endingPresented: (sid: string) => request<ActionResult>(`/game/${sid}/ending/presented`, "POST"),
   resume: (player_id: string) => request<ActionResult>("/game/resume", "POST", { player_id }),
   talk: (sid: string, text: string) => request<ActionResult>(`/game/${sid}/talk`, "POST", { text }),

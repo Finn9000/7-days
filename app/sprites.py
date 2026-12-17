@@ -67,6 +67,8 @@ POSES = {
     "inspecting": None,
     "sulking": None,
 }
+# Activities whose pose is kept while she speaks (the priority order is in stage_view).
+HELD_POSES = {"cooking", "reading", "tea"}
 # Story scenes (mansion results and game events) -> pose asset ids, shown for that action only.
 SCENE_POSES = {
     "blocking": "activity.block_door", "grab": "activity.grab_hand", "caught": "activity.standing_behind",
@@ -185,6 +187,11 @@ def stage_view(state, act, present, fresh):
             stage["mira"] = _mira("scene", scene, act["label"], normalize(line.get("expression")), line.get("emotion"))
             return stage
         face = normalize(line.get("expression")) or "neutral"
+        if pose and act["id"] in HELD_POSES and face not in EM.POSE_BREAKING:
+            # Her hands are busy (cooking, reading, tea): she keeps the pose while she talks; the face
+            # travels with it as metadata. Only a startling or hostile face makes her drop what she's doing.
+            stage["mira"] = _mira("activity", pose, act["label"], face, line.get("emotion"))
+            return stage
         if not (pose and line.get("initiated") and face in CALM):
             stage["mira"] = _mira("expression", f"expression.{face}", act["label"], face, line.get("emotion"))
             return stage

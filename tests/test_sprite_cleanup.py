@@ -1,6 +1,7 @@
-"""The three repaired sprites: colours, size and the transparent surroundings are exactly the originals'.
+"""The repaired sprites: colours, size and the transparent surroundings are exactly the originals'.
 
-Only alpha may rise, only inside the figure, and the originals in artsource_prototype/ are untouched."""
+Hole repairs only raise alpha inside the figure; boot-gap repairs only lower it, only in the strip between
+the boots. The originals in artsource_prototype/ are untouched."""
 import hashlib
 import json
 import sys
@@ -24,7 +25,7 @@ class SpriteCleanup(unittest.TestCase):
             entry = next(e for e in MANIFEST.values() if e["src"].endswith(rel))
             cls.pairs[rel] = (entry, pngio.read(ROOT / entry["source"]), pngio.read(PUBLIC / entry["src"].lstrip("/")))
 
-    def test_only_the_three_named_sprites_are_repaired(self):
+    def test_only_the_named_sprites_are_repaired(self):
         cleaned = sorted(e["src"].split("7-days/")[1] for e in MANIFEST.values() if "cleaned" in e)
         self.assertEqual(cleaned, sorted(clean_sprites.TARGETS))
 
@@ -41,8 +42,23 @@ class SpriteCleanup(unittest.TestCase):
             rgb1 = bytes(v for i, v in enumerate(p1) if i % 4 != 3)
             self.assertEqual(rgb0, rgb1, f"{rel}: RGB changed")
 
+    def test_boot_gap_only_loses_opacity_between_the_boots(self):
+        for rel in clean_sprites.GAP_TARGETS:
+            _, (w, h, _, p0), (_, _, _, p1) = self.pairs[rel]
+            a0, a1 = p0[3::4], p1[3::4]
+            changed = [i for i, (x, y) in enumerate(zip(a0, a1)) if x != y]
+            self.assertGreater(len(changed), 500, rel)
+            self.assertTrue(all(a1[i] < a0[i] for i in changed), f"{rel}: a pixel gained opacity")
+            ys = [i // w for i in changed]; xs = [i % w for i in changed]
+            self.assertGreaterEqual(min(ys), int(h * clean_sprites.GAP_TOP), rel)  # legs only
+            self.assertLess(max(xs) - min(xs), w * 0.25, rel)                  # a narrow central strip
+            # what is left between the boots is no longer the light studio background
+            # nothing left to clear: running the repair again finds no strip of studio background
+            self.assertEqual(clean_sprites.clear_gap(w, h, p1)[1]["regions"], 0, rel)
+
     def test_alpha_only_rises_and_transparency_survives(self):
-        for rel, (_, (w, h, _, p0), (_, _, _, p1)) in self.pairs.items():
+        for rel in clean_sprites.HOLE_TARGETS:
+            _, (w, h, _, p0), (_, _, _, p1) = self.pairs[rel]
             a0, a1 = p0[3::4], p1[3::4]
             self.assertTrue(all(y >= x for x, y in zip(a0, a1)), f"{rel}: a pixel lost opacity")
             changed = sum(x != y for x, y in zip(a0, a1))
@@ -55,7 +71,8 @@ class SpriteCleanup(unittest.TestCase):
 
     def test_repair_is_reproducible(self):
         for rel, (entry, (w, h, _, p0), (_, _, _, p1)) in self.pairs.items():
-            out, _ = clean_sprites.repair(w, h, p0)
+            fix = clean_sprites.clear_gap if clean_sprites.method_for(rel) == "gap" else clean_sprites.repair
+            out, _ = fix(w, h, p0)
             self.assertEqual(bytes(out), bytes(p1), rel)
 
     def test_png_round_trip_is_exact(self):

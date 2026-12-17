@@ -8,6 +8,6 @@ export default defineConfig({
   logLevel: "warn",
   build: {
     ssr: true, outDir: "tests/.build", emptyOutDir: true, minify: false,
-    rollupOptions: { input: { EndingCinematic: "src/EndingCinematic.tsx", audio: "src/audio.ts" } },
+    rollupOptions: { input: { EndingCinematic: "src/EndingCinematic.tsx", audio: "src/audio.ts", voice: "src/voice.ts" } },
   },
 });
