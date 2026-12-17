@@ -125,6 +125,16 @@ def search(sid: str):
     return _save(sid, e, game.search(e["state"], e["player_id"]))
 
 
+class Examine(BaseModel):
+    feature: str = Field(min_length=1, max_length=40)
+
+
+@app.post("/api/game/{sid}/examine")
+def examine(sid: str, body: Examine):
+    e = _session(sid)
+    return _save(sid, e, game.examine(e["state"], e["player_id"], body.feature))
+
+
 @app.post("/api/game/{sid}/wait")
 def wait(sid: str):
     e = _session(sid)

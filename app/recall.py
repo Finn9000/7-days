@@ -21,6 +21,7 @@ TOPIC_WORDS = {
     "guest": r"\b(guest|before me|last guest|previous|visitor)\b",
     "past": r"\b(your past|your family|how long|centuries|who were you|history)\b",
     "tea": r"\b(tea|chamomile|cup)\b",
+    "garden": r"\b(garden|roses?|flowers?|fountain|bench|moon ?flowers?)\b",
     "cooked": r"\b(cook|cooking|food|breakfast|dinner|meal|delicious)\b",
     "company": r"\b(together|company|with you|beside you|sit with)\b",
     "love": r"\b(love|adore|care about|like me|feelings)\b",

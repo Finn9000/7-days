@@ -37,6 +37,7 @@ EVENTS = {
     "forbidden_room_witnessed": {"trust": -8, "suspicion": 14, "obsession": 3},
     "tampering_suspected": {"suspicion": 6},
     "escape_caught": {"trust": -30, "affection": -10, "suspicion": 35, "obsession": 12},
+    "garden_secret_witnessed": {"trust": -1, "suspicion": 4},  # she saw them study the moon-flower bed
     # --- promise tracking (Python maps these; the model can never return them) ---
     "promise_broken": {"trust": -5, "obsession": 4},
     "confide": {"trust": 2, "affection": 1},  # she opened up about her past (an unlocked conversation)

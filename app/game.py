@@ -68,7 +68,8 @@ def _finish(state, player_id, result, initiate=False):
         _mira_says(state, player_id, pending, scene={"ultimatum": "ultimatum", "judgment_pass": "judgment"}.get(pending),
                    context={"ultimatum": "At dinner you just announced the seven-day ultimatum to the player.",
                             "judgment_pass": "The seventh midnight has come and the player passed your judgment. Ask if they will stay."}[pending])
-    elif result.get("mira_event") in ("caught_searching", "caught_escaping", "forbidden_blocked", "forbidden_entered"):
+    elif result.get("mira_event") in ("caught_searching", "caught_escaping", "forbidden_blocked", "forbidden_entered",
+                                    "garden_secret"):
         _mira_says(state, player_id, result["mira_event"], context=result.get("mira_context"), scene=result.get("scene"))
     if initiate and result.get("ok"):
         _maybe_initiate(state, player_id)
@@ -101,6 +102,10 @@ def move(state, player_id, room):
 
 def search(state, player_id):
     return _finish(state, player_id, M.search(state), initiate=True)
+
+
+def examine(state, player_id, feature):
+    return _finish(state, player_id, M.examine(state, feature), initiate=True)
 
 
 def wait(state, player_id):

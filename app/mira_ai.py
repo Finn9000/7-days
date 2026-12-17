@@ -5,8 +5,10 @@ optional facts to remember. Python validates every field; anything invalid
 falls back to code-side defaults so the game always keeps going.
 """
 import hashlib
+import re
 
 from . import voice_presets as VP
+from . import conversation as CV
 from . import checks, daily_life, initiative, llm, persona
 from . import dialogue_rules as D
 from . import emotion as E
@@ -44,6 +46,8 @@ FALLBACK = {
     "forbidden_blocked": ["Not that door, darling. Some rooms in this house aren't for guests. Not yet.",
                           "Ah ah. That room is mine. Be a dear and stay where I can see you."],
     "forbidden_entered": ["What are you doing in here? ...Out. Now. Before I forget how much I like you."],
+    "garden_secret": ["Mm. Come away from there, darling. The roses are much prettier, don't you think?",
+                      "Those flowers don't like being looked at. Neither do I, when I'm thinking. Come sit with me."],
     "tampering": ["Someone's been in my drawers. It wasn't you... was it, darling?"],
     "lie_detected": ["Don't lie to me. I saw you with my own eyes. Lies make me so very sad... and sad makes me dangerous.",
                      "Darling. I was standing right there. Try again, and this time tell me the truth."],
@@ -152,8 +156,14 @@ def _latest(state, *types):
     return next((e for e in reversed(state.get("events", [])) if e["type"] in types), None)
 
 
+def _pick_fresh(lines, state):
+    """A scripted line she hasn't said recently, when there is one."""
+    fresh = [l for l in lines if not CV.is_repeat(state, l)] or lines
+    return _pick(fresh, state)
+
+
 def fallback_line(state, key, fill=None):
-    line = _pick(FALLBACK.get(key) or FALLBACK["neutral"], state)
+    line = _pick_fresh(FALLBACK.get(key) or FALLBACK["neutral"], state)
     for k, v in (fill or {}).items():
         line = line.replace("{" + k + "}", str(v))
     if "{day}" in line:
@@ -215,9 +225,19 @@ def speak(state, player_text, key, context=None, memories=(), fill=None):
     """
     act = M.activity(state)
     heuristic = D.classify_intent(player_text) if player_text else None
-    facts = recall.relevant_facts(list(memories), recall.topics_for(player_text, heuristic))
+    # What the message means in this conversation: follow-ups inherit the subject of her last line.
+    reading = CV.read(state, player_text) if player_text else None
+    if reading and reading["topic"]:
+        heuristic_topics = reading["topics"] | {reading["topic"]}
+    else:
+        heuristic_topics = None
+    topics = recall.topics_for(player_text, heuristic) | (heuristic_topics or set())
+    facts = recall.relevant_facts(list(memories), topics)
     told = [m["content"] for m in facts]
-    mind = recall.mind_block(state, player_text, heuristic or key)
+    # A follow-up ("What happened?") has no topic words of its own: recall with the inherited subject.
+    mind = recall.mind_block(state, " ".join([player_text or ""] + sorted(topics)), heuristic or key)
+    if reading:
+        mind += "\n" + CV.block(state, reading)
     system = persona.build_system_prompt(state, K.prompt_block(state, told), act["label"], mind_block=mind)
     scene = f"[The player is in the {M.ROOMS[state['room']]['name']}. {context or ''}]".replace(" ]", "]")
     if player_text:
@@ -227,25 +247,41 @@ def speak(state, player_text, key, context=None, memories=(), fill=None):
     history = state["history"][-D.SHORT_TERM * 2:]
     raw = llm.call_model(system + JSON_RULES, history + [{"role": "user", "content": user}])
     data = llm.parse_json(raw) or {}
+    if (not data and raw and "{" not in raw and "}" not in raw and len(raw.split()) >= 5
+            and re.search(r"[.!?…]", raw)):
+        data = {"reply": raw}  # the model forgot the JSON wrapper: its words are still usable, the face is chosen here
     # Leak check against her rules only: retelling what she saw or a confided secret is fine, reciting rules is not.
     # Memories and mood are left out too, so retelling a memory is not mistaken for a leak.
     rules_only = persona.build_system_prompt(state, "", act["label"], include_secrets=False)
+    for sample in persona.PERSONA["lines"]:  # echoing one of her own sample lines is in character, not a leak
+        rules_only = rules_only.replace(sample, "")
     can_claim_sight = _latest(state, *SIGHT_EVENTS) is not None
     hidden = persona.hidden_secret_words(state["rel"], E.secret_trust_shift(state))
     text, flags = checks.sanitize(str(data.get("reply", "")), rules_only, hidden, can_claim_sight)
     source = "ai"
     line_key = key
+    if text is not None and CV.is_repeat(state, text):
+        text, flags = None, flags + ["repeat"]  # word-for-word repetition of a recent line: use a fresh one
+    elif text is not None and CV.contradicts(state, text):
+        text, flags = None, flags + ["contradiction"]  # says something the story has already settled otherwise
     if text is None:
         if raw is not None:
             flags = flags + ["fallback"]
         line_key = key if key.startswith("init_") else continuity_key(state, key, player_text)
-        text, source = fallback_line(state, line_key, fill), "fallback"
+        convo_key = CV.fallback_key(state, reading, line_key) if reading else None
+        lines = CV.fallback_lines(state, convo_key, reading, player_text) if convo_key else None
+        if lines:
+            line_key = convo_key
+            text, source = _pick_fresh(lines, state), "fallback"
+        else:
+            text, source = fallback_line(state, line_key, fill), "fallback"
     ai = source == "ai"
     emotion, expression = choose_face(state, line_key, data.get("expression") if ai else None,
                                       data.get("emotion") if ai else None)
     # One decision for face and voice: line emotion reconciled with her words, her mood and recent history.
     decision = EM.decide(state, line_key, emotion, expression, text, source)
     emotion, expression = decision["label"], decision["face"]
+    CV.after_line(state, reading, text)
     remember = []
     candidates = data.get("remember") if isinstance(data.get("remember"), list) else []
     for item in (candidates[:2] if source == "ai" else []):
@@ -253,6 +289,7 @@ def speak(state, player_text, key, context=None, memories=(), fill=None):
         if item and not D.is_small_talk(item) and not any(s in item.lower() for s in D.SENSITIVE):
             remember.append(item)
     return {"text": text, "expression": expression, "emotion": emotion, "feeling": decision["feeling"],
+            "masked": decision.get("masked", False),
             "delivery": decision["delivery"], "intent": data.get("intent"),
             "remember": remember, "source": source, "flags": flags, "line_key": line_key}
 
@@ -267,7 +304,7 @@ def line_payload(state, said, scene=None):
     line_id = hashlib.sha1(seed.encode("utf-8")).hexdigest()[:16]
     voice = VP.settings_for(state, delivery, said.get("emotion"))
     return {"speaker": "Mira", "text": said["text"], "expression": expression, "emotion": said.get("emotion"),
-            "feeling": said.get("feeling"), "delivery": delivery,
+            "feeling": said.get("feeling"), "masked": bool(said.get("masked")), "delivery": delivery,
             "line_id": line_id, "voice": voice,
             "mood": SP.mood_of(expression), "portrait": img["url"] if img else None,
             "scene": scene if scene in SP.SCENE_POSES else None, "source": said["source"]}

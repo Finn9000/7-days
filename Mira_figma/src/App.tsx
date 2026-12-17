@@ -240,7 +240,10 @@ export default function App() {
   // The backend chose the one central Mira (or none): activity pose, fresh expression, or resting face.
   const stageMira = v.stage?.mira ?? null;
   const night = v.clock.phase === "night";
-  const miraRoom = v.rooms.find((r) => r.mira_here && !r.current);
+  // "Go to Mira" only when one step gets you there (the garden door is in the hallway).
+  const miraRoom = v.rooms.find((r) => r.mira_here && !r.current && r.reachable !== false);
+  const features = v.features ?? [];
+  const viaName = (id?: string | null) => v.rooms.find((x) => x.id === id)?.name ?? "";
   const dayLabel = v.ultimatum_active ? v.clock.day : 0;
 
   return (
@@ -295,14 +298,24 @@ export default function App() {
             </div>
             <div className="room-grid">
               {v.rooms.map((r) => (
-                <button key={r.id} disabled={busy} className={r.current ? "selected" : ""}
+                <button key={r.id} disabled={busy} className={`${r.current ? "selected" : ""}${r.reachable === false ? " far" : ""}`}
                   onClick={() => (r.current ? undefined : run(() => api.move(sid, r.id)))}>
-                  <span>{r.current ? "YOU ARE HERE" : r.locked ? "LOCKED" : r.searched ? "SEARCHED" : "AVAILABLE"}{r.mira_here ? " · MIRA" : ""}{r.forbidden ? " · FORBIDDEN" : ""}</span>
+                  <span>{r.current ? "YOU ARE HERE" : r.locked ? "LOCKED" : r.reachable === false ? `VIA ${viaName(r.via ?? (v.room.id === "garden" ? "hallway" : null)).toUpperCase() || "HALLWAY"}` : r.searched ? "SEARCHED" : "AVAILABLE"}{r.mira_here ? " · MIRA" : ""}{r.forbidden ? " · FORBIDDEN" : ""}</span>
                   <b>{r.name}</b>
                   <small>{r.description}</small>
                 </button>
               ))}
             </div>
+            {features.length > 0 && (
+              <div className="feature-row" aria-label={`Look around the ${v.room.name}`}>
+                <p className="panel-kicker">Look closer</p>
+                {features.map((f) => (
+                  <button key={f.id} disabled={busy} className={f.seen ? "seen" : ""} onClick={() => { setPanel("none"); run(() => api.examine(sid, f.id)); }}>
+                    {f.name}{f.seen ? " ✓" : ""}
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="explore-footer">
               <p>{v.room.description}</p>
               <div className="footer-actions">
@@ -418,6 +431,7 @@ export default function App() {
               <div className="action-row">
                 {miraRoom && <button disabled={busy} onClick={() => run(() => api.move(sid, miraRoom.id))}>Go to Mira ({miraRoom.name})</button>}
                 <button disabled={busy} onClick={() => run(() => api.search(sid))}>Search room</button>
+                {features.length > 0 && <button disabled={busy} onClick={() => setPanel("explore")}>Look around</button>}
                 <button disabled={busy} onClick={() => setPanel("explore")}>Explore</button>
                 {v.room.id === "foyer" && <button className="danger" disabled={busy} onClick={() => run(() => api.escape(sid))}>Escape</button>}
                 <button disabled={busy} onClick={() => run(() => api.wait(sid))}>{night ? "Sleep" : "Pass time"}</button>

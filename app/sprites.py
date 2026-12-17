@@ -62,7 +62,7 @@ POSES = {
     # activity.showering, which no map in this file uses). showering_done (in her robe) is kept for a
     # possible "just out of the bath" moment; see the Phase 2.5 report.
     "bathing": (),
-    # The moon garden is Mira-only too, but it can be seen from the hallway window (GARDEN_VIEWS).
+    # The moon garden: you can join her there (Phase 3.5), or see her from the hallway window (GARDEN_VIEWS).
     "garden": ("activity.gardening_1", "activity.gardening_2", "activity.standing_garden"),
     "inspecting": None,
     "sulking": None,
@@ -73,7 +73,7 @@ HELD_POSES = {"cooking", "reading", "tea"}
 SCENE_POSES = {
     "blocking": "activity.block_door", "grab": "activity.grab_hand", "caught": "activity.standing_behind",
     "tea_offer": "activity.tea_sipping", "cook_together": "activity.feeding", "company": "activity.leaning",
-    "embrace": "activity.hug", "hold_hands": "activity.takehand", "ultimatum": "activity.sitting_dining",
+    "embrace": "activity.hug", "garden_together": "activity.gardening_1", "hold_hands": "activity.takehand", "ultimatum": "activity.sitting_dining",
     "judgment": "activity.takehand",
 }
 SCENES = {**{k: v for k, v in POSES.items()}, **{k: (v,) for k, v in SCENE_POSES.items()}}
@@ -82,11 +82,11 @@ SCENES = {**{k: v for k, v in POSES.items()}, **{k: (v,) for k, v in SCENE_POSES
 ROOM_BACKGROUNDS = {
     "bedroom": "background.bedroom", "living_room": "background.living_room", "kitchen": "background.kitchen",
     "hallway": "background.hallway", "storage_room": "background.storage_room", "basement": "background.basement",
-    "foyer": "background.front_gate",
+    "foyer": "background.front_gate", "garden": "background.garden",
 }
-PLACE_BACKGROUNDS = {"garden": "background.garden"}  # the moon garden: Mira's schedule only, never entered
-# Mira-only places the player can look at from a room, without entering: place -> {room: caption}.
-# Seeing her there gives nothing the "Mira is ..." line doesn't already say, and she cannot hear you.
+PLACE_BACKGROUNDS = {}  # places only Mira goes that still have art (none since the garden became a room)
+# Places the player can look at from a room without being there: place -> {room: caption}.
+# From the hallway window she cannot hear you; walk out through the garden door to talk to her.
 GARDEN_VIEWS = {"garden": {"hallway": {
     "activity.gardening_1": "Mira kneels among the roses, humming as she waters them.",
     "activity.gardening_2": "Mira waters the roses in the moon garden, smiling to herself.",

@@ -34,13 +34,17 @@ TYPES = {
     "apologized": (2, ("trust", "comfort"), "They apologised to you."),
     "lie_caught": (4, ("trust", "lies"), "They lied to your face about something you saw yourself."),
     "confided": (3, ("past", "{target}"), "You opened up to them about your past."),
+    "garden_secret_noticed": (3, ("garden", "guest", "past"), "They looked closely at the moon-flower bed you never let anyone touch."),
+    "fountain_read": (2, ("garden", "guest", "past"), "They read the inscription on the old fountain."),
     "escape_caught": (5, ("leave", "gate", "trust", "escape"), "You caught them at the front gate trying to escape."),
 }
 SHARED_PHRASES = {"tea": "shared tea", "cooking": "cooked", "company": "sat quietly",
-                  "reading": "read together", "window": "watched the moon"}
+                  "reading": "read together", "window": "watched the moon",
+                  "garden": "tended the roses"}
 # Repeatable kinds: one record per day and target, with a running count.
 COUNTED = {"shared_activity", "rejected_affection", "avoided_question", "apologized", "comforted",
-           "caught_searching", "forbidden_room", "tampering_suspected", "portrait_interest", "threatened", "lie_caught"}
+           "caught_searching", "forbidden_room", "tampering_suspected", "portrait_interest", "threatened", "lie_caught",
+           "garden_secret_noticed", "fountain_read"}
 
 
 def _events(state):

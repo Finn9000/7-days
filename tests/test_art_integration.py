@@ -128,13 +128,15 @@ class BackgroundTests(unittest.TestCase):
         M.move(s, "foyer")
         self.assertEqual(M.view(s)["stage"]["background"]["id"], "background.front_gate")
 
-    def test_garden_has_art_but_no_route(self):
-        self.assertIn("garden", SP.PLACE_BACKGROUNDS)
-        self.assertNotIn("garden", M.ROOMS)
-        self.assertNotIn("garden", M.ROOM_ORDER)
+    def test_garden_is_reached_through_the_hallway(self):
+        # Phase 3.5: the moon garden became a room. Its only door is in the hallway.
+        self.assertEqual(SP.ROOM_BACKGROUNDS["garden"], "background.garden")
         s = start_day1()
-        self.assertFalse(M.move(s, "garden")["ok"])
+        self.assertFalse(M.move(s, "garden")["ok"])       # from the bedroom: not directly
         self.assertNotEqual(s["room"], "garden")
+        self.assertTrue(M.move(s, "hallway")["ok"])
+        self.assertTrue(M.move(s, "garden")["ok"])
+        self.assertEqual(M.view(s)["stage"]["background"]["id"], "background.garden")
 
     def test_locked_rooms_stay_locked(self):
         s = at(start_day1(), "morning", "hallway")

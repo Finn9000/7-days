@@ -34,15 +34,15 @@ PLUTCHIK = {
 # label -> (polarity, Plutchik family, (low, medium, high) expression ids, hidden feeling that sets intensity)
 LABELS = {
     # GoEmotions, positive
-    "admiration": ("positive", "trust", ("shy", "loving", "loving"), "happiness"),
+    "admiration": ("positive", "trust", ("blushing_deeply", "loving", "loving"), "happiness"),
     "amusement": ("positive", "joy", ("happy", "playful", "playful"), "happiness"),
     "approval": ("positive", "trust", ("neutral", "happy", "happy"), "happiness"),
     "caring": ("positive", "trust", ("shy", "loving", "loving"), "calm"),
     "desire": ("positive", "anticipation", ("longing", "longing", "loving"), "loneliness"),
     "excitement": ("positive", "joy", ("happy", "happy", "playful"), "happiness"),
-    "gratitude": ("positive", "trust", ("shy", "shy", "loving"), "calm"),
+    "gratitude": ("positive", "trust", ("happy", "shy", "loving"), "calm"),
     "joy": ("positive", "joy", ("happy", "happy", "playful"), "happiness"),
-    "love": ("positive", "joy", ("shy", "loving", "loving"), "happiness"),
+    "love": ("positive", "joy", ("longing", "loving", "loving"), "happiness"),
     "optimism": ("positive", "anticipation", ("neutral", "happy", "happy"), "happiness"),
     "pride": ("positive", "joy", ("happy", "playful", "playful"), "happiness"),
     "relief": ("positive", "trust", ("shy", "shy", "loving"), "calm"),
@@ -86,6 +86,7 @@ EVENT_EMOTION = {
     "ultimatum": ("obsession", "medium"), "judgment_pass": ("love", "high"),
     "caught_searching": ("disapproval", "low"), "caught_escaping": ("menace", "medium"),
     "caught_escaping_promise": ("disappointment", "high"), "forbidden_blocked": ("disapproval", "high"),
+    "garden_secret": ("nervousness", "medium"),
     "forbidden_entered": ("anger", "high"), "tampering": ("disapproval", "low"),
     "lie_detected": ("suspicion", "high"), "suspect_probe": ("suspicion", "low"),
     "curious": ("curiosity", None), "kind": ("gratitude", None), "affectionate": ("embarrassment", "medium"),
@@ -99,6 +100,15 @@ EVENT_EMOTION = {
     "trust_witnessed": ("suspicion", "low"), "trust_suspected": ("suspicion", "low"),
     "portrait_again": ("disapproval", "low"), "comforted": ("relief", None), "habit_company": ("possessiveness", "low"),
     "notice_dodging": ("annoyance", "low"), "tea_ritual": ("gratitude", "low"),
+    # conversation follow-ups (app/conversation.py, offline lines)
+    "convo_clarify": ("confusion", "low"), "convo_recall": ("caring", "low"), "convo_answer": ("approval", "low"),
+    "convo_joke": ("amusement", "medium"), "convo_feeling": ("caring", "medium"),
+    "convo_follow_outside": ("fear", "low"), "convo_follow_locks": ("caring", "low"),
+    "convo_follow_guest": ("nervousness", "low"), "convo_follow_portrait": ("nervousness", "low"),
+    "convo_follow_garden": ("joy", "low"), "convo_follow_seven_days": ("desire", "medium"),
+    "convo_follow_past": ("desire", "low"), "convo_follow_mira": ("amusement", "medium"),
+    "convo_follow_player": ("caring", "low"), "convo_follow_leave": ("annoyance", "low"),
+    "convo_follow_mansion": ("curiosity", "low"), "convo_follow_sleep": ("amusement", "low"),
     # her strongest hidden feeling colouring idle talk (mira_ai.continuity_key)
     "mood_abandonment_fear": ("fear", None), "mood_frustration": ("annoyance", None),
     "mood_possessiveness": ("possessiveness", None), "mood_loneliness": ("desire", "low"),
@@ -155,6 +165,12 @@ def personalise(state, label, face):
         return "possessive"  # rejected while obsessed: she holds on tighter (possessive, not unhinged)
     if label in ("fear", "nervousness") and emo["possessiveness"] >= 45:
         return "possessive"  # her fear of abandonment shows as holding on, once she feels she owns you
+    if label == "neutral" and face == "neutral":
+        # Ordinary talk still carries the relationship: a subtle face instead of a blank one.
+        if emo["curiosity"] >= 60:
+            return "curious"
+        if rel.get("affection", 0) >= 55 and rel.get("suspicion", 0) < 50:
+            return "shy"
     if label == "relief" and emo["frustration"] >= 45:
         return "pouting"  # an apology helps, but she is still hurt
     if label == "sadness" and emo["frustration"] >= 55:
@@ -295,6 +311,30 @@ LINGER = {"menace": 4, "suspicion": 3, "disappointment": 3, "anger": 3, "possess
 RECOVERY_KEYS = {"apology", "kind", "comforted", "promise_stay", "affectionate", "share_tea", "help_cook",
                  "keep_company"}
 IDLE_KEYS = {"neutral", "small_talk", "curious"}
+# What the mood hint says while a face that is not at ease is showing. Her inner feelings may still be
+# calm or happy, but the hint describes what the player sees right now.
+FACE_HINTS = {
+    "nervous": "Her smile has gone thin and careful.", "scared": "She has gone very still.",
+    "shocked": "She looks caught off guard.", "suspicious": "She is watching you closely.",
+    "cold": "Her voice has cooled.", "annoyed": "She is plainly irritated.", "angry": "She is angry, and not hiding it.",
+    "pouting": "She is sulking a little.", "disappointed": "She looks let down.", "sad": "She seems sad.",
+    "grieving": "Something old is hurting her.", "crying": "She is crying.", "disgusted": "She looks repulsed.",
+    "possessive": "She stays a little too close.", "obsessive": "She can't take her eyes off you.",
+    "realizing": "Something has just occurred to her.",
+}
+
+
+def hint_for(state, face):
+    """The mood hint: her shown face first when it is not at ease, otherwise her inner feeling."""
+    return FACE_HINTS.get(face) or E.hint(state)
+
+
+# Faces that read as distrust or coldness; they need a reason (her words, her suspicion, a betrayal).
+# ("cold" is left out: it is the safe face a gated horror face becomes.)
+WARY_FACES = {"suspicious", "angry", "pouting"}
+# Inner feelings she hides behind a polite face when her words are sweet, and the face she wears then.
+MASKED_FEELINGS = {"jealousy", "frustration", "abandonment_fear"}
+MASK_FACE = {"jealousy": "neutral", "frustration": "shy", "abandonment_fear": "nervous"}
 
 
 def text_cue(text):
@@ -321,6 +361,10 @@ def decide(state, key, label, face, text=None, source="fallback"):
             label, face = cue, face_for(state, cue, key=key)
     if face in WARM_FACES and LABELS.get(label, ("ambiguous",))[0] in ("negative", "dark"):
         face = face_for(state, label, key=key)
+    # ...and no wary or cold face on pleased or curious words when nothing has made her wary.
+    if (face in WARY_FACES and not cue and LABELS.get(label, ("",))[0] in ("positive", "ambiguous")
+            and state["rel"]["suspicion"] < 50 and not betrayals(state)):
+        face = face_for(state, label, key=key)
     # 2. Continuity: a strong reaction lingers over idle lines and fades; kindness speeds recovery.
     memory = state.get("face_memory") or {}
     if key in RECOVERY_KEYS and memory:
@@ -328,10 +372,16 @@ def decide(state, key, label, face, text=None, source="fallback"):
     if key in IDLE_KEYS and memory.get("lines", 0) > 0 and memory.get("label") in LABELS:
         label, face = memory["label"], _linger_face(state, memory["label"])
         memory["lines"] -= 1
-    elif label in LINGER and key not in IDLE_KEYS:
+    elif label in LINGER and key not in IDLE_KEYS and not key.startswith("convo_"):
         memory = {"label": label, "lines": LINGER[label]}
     memory = memory if memory.get("lines", 0) > 0 else {}
     state["face_memory"] = memory
     face = gate(state, face, key)
+    # 3. Concealment: a hurt, jealous or frightened Mira saying something sweet keeps a polite face, not a
+    #    beaming one. Her words stay warm; the face and the voice are a little restrained.
+    masked = False
+    if feeling in MASKED_FEELINGS and face in ("happy", "playful") and LABELS.get(label, ("",))[0] == "positive":
+        face, masked = MASK_FACE[feeling], True
+    delivery = FACES.get(face, FACES["neutral"])[6]
     return {"feeling": feeling, "label": label if label in LABELS else "neutral", "face": face,
-            "delivery": FACES.get(face, FACES["neutral"])[6], "lingering": bool(memory)}
+            "delivery": delivery, "lingering": bool(memory), "masked": masked}

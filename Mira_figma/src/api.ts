@@ -6,7 +6,10 @@ export type Mood = "happy" | "affectionate" | "suspicious" | "sad" | "obsessive"
 export type RoomView = {
   id: string; name: string; description: string; locked: boolean; forbidden: boolean;
   searched: boolean; mira_here: boolean; current: boolean;
+  // Rooms with a single door (the moon garden opens only off the hallway).
+  reachable?: boolean; via?: string | null;
 };
+export type Feature = { id: string; name: string; seen: boolean };
 export type Line = {
   speaker: string; text: string; expression: string; mood: Mood; emotion?: string | null; scene?: string | null;
   portrait?: string | null; source: string; initiated?: boolean;
@@ -54,6 +57,7 @@ export type GameView = {
   relationship: { level: string; mood: string; devotion_met: boolean; threshold: number };
   mira: { activity: string; label: string; location: string; present: boolean; awake: boolean; can_talk: boolean; scene?: string | null; feeling?: string | null };
   inventory: { id: string; name: string; kind: string; desc: string }[];
+  features?: Feature[];
   choices: { id: string; text: string }[];
   escape: { possible: boolean; risk: number; blockers: string[]; window: string; opportunity: boolean };
   knowledge: { witnessed: KnowledgeEntry[]; told: KnowledgeEntry[]; suspects: KnowledgeEntry[] };
@@ -97,6 +101,7 @@ export const api = {
   choice: (sid: string, choice_id: string) => request<ActionResult>(`/game/${sid}/choice`, "POST", { choice_id }),
   move: (sid: string, room: string) => request<ActionResult>(`/game/${sid}/move`, "POST", { room }),
   search: (sid: string) => request<ActionResult>(`/game/${sid}/search`, "POST"),
+  examine: (sid: string, feature: string) => request<ActionResult>(`/game/${sid}/examine`, "POST", { feature }),
   wait: (sid: string) => request<ActionResult>(`/game/${sid}/wait`, "POST"),
   escape: (sid: string) => request<ActionResult>(`/game/${sid}/escape`, "POST"),
   memories: (sid: string) => request<{ long_term: Memory[] }>(`/game/${sid}/memories`),

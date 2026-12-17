@@ -35,6 +35,7 @@ REACTIONS: Dict[str, Dict[str, int]] = {
     "search_witnessed": {"frustration": 4, "curiosity": 4, "calm": -4},
     "forbidden_room_witnessed": {"frustration": 8, "abandonment_fear": 4, "calm": -8},
     "tampering_suspected": {"calm": -5, "curiosity": 5},
+    "garden_secret_witnessed": {"abandonment_fear": 4, "calm": -4, "curiosity": 2},
     "escape_caught": {"abandonment_fear": 35, "frustration": 18, "possessiveness": 15, "happiness": -15, "calm": -15},
     "promise_broken": {"abandonment_fear": 12, "frustration": 10, "happiness": -8},
     "night_passes": {"loneliness": 2},

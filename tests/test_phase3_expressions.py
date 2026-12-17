@@ -193,3 +193,55 @@ class PriorityTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Phase35ExpressionTests(unittest.TestCase):
+    def test_she_hides_jealousy_behind_a_polite_face(self):
+        s = calm()
+        feel(s, jealousy=80)
+        d = EM.decide(s, "kind", "joy", "happy", "How lovely of you.", "ai")
+        self.assertTrue(d["masked"])
+        self.assertEqual(d["label"], "joy")                    # her words stay warm
+        self.assertNotIn(d["face"], ("happy", "playful"))       # her face doesn't beam
+        self.assertEqual(d["feeling"], "jealousy")              # and her inner feeling is kept apart
+
+    def test_genuine_affection_is_not_obsessive(self):
+        s = start_day1(trust=70, affection=70, obsession=30)
+        self.assertIn(EM.face_for(s, "love"), ("longing", "loving"))
+        self.assertNotIn(EM.face_for(s, "love"), ("possessive", "obsessive"))
+
+    def test_ordinary_talk_is_subtle_but_not_blank(self):
+        s = start_day1(trust=60, affection=65, suspicion=10)
+        feel(s, curiosity=40)
+        self.assertEqual(EM.face_for(s, "neutral"), "shy")
+        feel(s, curiosity=70)
+        self.assertEqual(EM.face_for(s, "neutral"), "curious")
+
+    def test_positive_emotions_do_not_share_one_face(self):
+        s = calm()
+        faces = {EM.face_for(s, l, "low") for l in ("admiration", "amusement", "caring", "gratitude", "joy", "love",
+                                                    "excitement", "desire", "relief")}
+        self.assertGreaterEqual(len(faces), 4)
+
+    def test_strong_events_get_strong_faces(self):
+        s = calm()
+        self.assertIn(EM.FACES[EM.face_for_key(s, "caught_escaping")[1]][2], ("high",))
+        self.assertEqual(EM.FACES[EM.face_for_key(s, "small_talk")[1]][2] in ("low", "medium", "high"), True)
+
+    def test_conversation_lines_have_emotions(self):
+        for key in EM.EVENT_EMOTION:
+            if key.startswith("convo_"):
+                self.assertIn(EM.face_for_key(calm(), key)[1], EM.FACES, key)
+
+
+class Phase35Consistency(unittest.TestCase):
+    def test_no_suspicious_face_on_proud_words_without_a_reason(self):
+        s = calm()
+        d = EM.decide(s, "curious", "pride", "suspicious", "Every petal bears my touch, darling.", "ai")
+        self.assertNotIn(d["face"], EM.WARY_FACES)
+
+    def test_suspicion_still_allows_a_wary_face(self):
+        s = calm()
+        s["rel"]["suspicion"] = 70
+        d = EM.decide(s, "curious", "curiosity", "suspicious", "And where were you this morning?", "ai")
+        self.assertEqual(d["face"], "suspicious")

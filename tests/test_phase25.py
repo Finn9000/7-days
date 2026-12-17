@@ -115,8 +115,9 @@ class GardenAndBath(unittest.TestCase):
         self.assertFalse(v["mira"]["present"])
         self.assertFalse(v["mira"]["can_talk"])            # she cannot hear you from the garden
         self.assertEqual(v["choices"], [])
-        self.assertNotIn("garden", [r["id"] for r in v["rooms"]])  # still no route into the garden
-        self.assertFalse(M.move(s, "garden")["ok"])
+        # Phase 3.5: the garden door is right there; walking through it is a visit
+        self.assertTrue(M.move(s, "garden")["ok"])
+        self.assertTrue(M.view(s)["mira"]["can_talk"])
 
     def test_no_view_from_rooms_without_that_window(self):
         for room in ("kitchen", "bedroom", "living_room", "storage_room"):

@@ -9,6 +9,7 @@ import uuid
 from . import daily_life as DL
 from . import dialogue_rules as D
 from . import emotion as E
+from . import emotion_map as EM
 from . import events as EV
 from . import knowledge as K
 from . import relationship as R
@@ -28,6 +29,10 @@ ROOMS = {
                 "description": "Copper pans gleam above a table set for two. Something simmers unattended."},
     "hallway": {"name": "Hallway", "lock": None, "forbidden": False,
                 "description": "The corridor seems longer at night. A draft slips from behind the wallpaper."},
+    # Phase 3.5: the moon garden is a real place now, reached only through the hallway's garden door.
+    "garden": {"name": "Moon Garden", "lock": None, "forbidden": False,
+               "description": "A walled garden behind the house: black roses, pale moon flowers, a dry stone "
+                              "fountain and an iron bench for two. The walls are far too high to climb."},
     "storage_room": {"name": "Storage Room", "lock": "silver_key", "forbidden": True,
                      "description": "Dust-covered trunks and broken dolls conceal a narrow servants' passage."},
     "basement": {"name": "Basement", "lock": "iron_key", "forbidden": True,
@@ -36,7 +41,9 @@ ROOMS = {
               "description": "The iron gate stands at the end of the foyer, wrapped in a heavy chain."},
 }
 ROOM_ORDER = list(ROOMS)
-MIRA_ONLY_PLACES = {"mira_chamber": "her chamber", "bath": "the upstairs bath", "garden": "the moon garden"}
+# Rooms with a single way in: the garden door is at the end of the hallway.
+ROOM_LINKS = {"garden": "hallway"}
+MIRA_ONLY_PLACES = {"mira_chamber": "her chamber", "bath": "the upstairs bath"}
 
 ITEMS = {
     "pressed_rose": {"name": "Pressed Rose", "kind": "clue",
@@ -48,6 +55,9 @@ ITEMS = {
     "scratched_map": {"name": "Scratched Map", "kind": "clue",
                       "desc": "A floor plan scratched into the wallpaper's backing: a servants' passage leads from storage to the gate."},
     "bolt_cutters": {"name": "Bolt Cutters", "kind": "tool", "desc": "Rusty but strong enough to cut the gate chain."},
+    "rusted_locket": {"name": "Rusted Locket", "kind": "clue",
+                      "desc": "Buried among the roots of the oldest rose: a locket with the pale young man from the "
+                              "portrait inside. Engraved on the lid: 'E. Day VII.'"},
     "ritual_diary": {"name": "Ritual Diary", "kind": "clue",
                      "desc": "Mira's diary. 'On the seventh midnight I will know if they love me. If not, they stay forever, one way or another.'"},
 }
@@ -56,6 +66,7 @@ ROOM_ITEMS = {
     "living_room": ["family_portrait", "iron_key"],
     "kitchen": ["silver_key"],
     "hallway": ["scratched_map"],
+    "garden": ["rusted_locket"],
     "storage_room": ["bolt_cutters"],
     "basement": ["ritual_diary"],
     "foyer": [],
@@ -105,6 +116,8 @@ CHOICES = [
     ("share_tea", "Accept a cup of tea and sit with her.", "share_tea", lambda s, a: a["id"] == "tea"),
     ("keep_company", "Sit beside her and keep her company.", "keep_company",
      lambda s, a: a["id"] in ("reading", "window", "seeking")),
+    ("help_garden", "Kneel beside her and help with the roses.", "keep_company", lambda s, a: a["id"] == "garden"),
+    ("ask_garden", "\"Did you plant all of this yourself?\"", "curious", lambda s, a: a["id"] == "garden"),
     ("compliment", "\"You look lovely today, Mira.\"", "affectionate", lambda s, a: True),
     ("ask_portrait", "\"Who is the man in the portrait?\"", "curious", lambda s, a: _has(s, "family_portrait")),
     ("apologize", "\"I'm sorry I worried you.\"", "apology",
@@ -370,6 +383,11 @@ def move(state, room_id):
         return _result(False, "There is no such room.")
     if room_id == state["room"]:
         return _result(False, f"You are already in the {ROOMS[room_id]['name']}.")
+    via = ROOM_LINKS.get(room_id) or ROOM_LINKS.get(state["room"])
+    if via and state["room"] != via and room_id != via:
+        if room_id in ROOM_LINKS:
+            return _result(False, f"The {ROOMS[room_id]['name']} is reached through the {ROOMS[via]['name'].lower()}.")
+        return _result(False, f"The only way back inside is through the {ROOMS[via]['name'].lower()}.")
     if is_locked(state, room_id):
         need = ITEMS[ROOMS[room_id]["lock"]]["name"]
         return _result(False, f"The {ROOMS[room_id]['name']} is locked. Perhaps a {need.lower()} would fit.")
@@ -414,7 +432,7 @@ def search(state):
         msg = log(state, f"You start rummaging through the {name.lower()}, but Mira is watching. \"Looking for something, darling?\"")
         return _result(False, msg, "caught_searching", f"You just caught the player rummaging through the {name} in front of you.",
                        events=events, deltas=deltas, scene="caught")
-    items = state["room_items"][room]
+    items = state["room_items"].setdefault(room, list(ROOM_ITEMS.get(room, [])))
     if not items:
         events = advance(state, 1)
         return _result(True, log(state, f"You search the {name.lower()} carefully, but find nothing new."), events=events)
@@ -562,10 +580,12 @@ def choose(state, choice_id):
     elif event == "help_cook":
         scene = "cook_together"
     elif event == "keep_company":
-        scene = "company"
+        scene = "garden_together" if act_id == "garden" else "company"
     elif event == "promise_stay":
         scene = "embrace"  # presentation only: she hugs you when you promise
-    context = {"ask_portrait": "The player found the family portrait and is asking about the man in it."}.get(cid)
+    context = {"ask_portrait": "The player found the family portrait and is asking about the man in it.",
+               "ask_garden": "In the moon garden, the player asks whether you planted it all yourself.",
+               "help_garden": "The player kneels beside you in the moon garden and helps with your roses."}.get(cid)
     if cid in DL.CONFIDES:
         context = DL.CONFIDES[cid]["context"]
     events = advance(state, 1)
@@ -588,7 +608,7 @@ def _record_choice(state, cid, event, text, was_upset, act_id=None):
         EV.make_promise(state, text)
     elif event in SHARED:
         # Keeping her company is remembered by what she was doing: reading together, watching the moon.
-        target = act_id if event == "keep_company" and act_id in ("reading", "window") else SHARED[event]
+        target = act_id if event == "keep_company" and act_id in ("reading", "window", "garden") else SHARED[event]
         EV.record(state, "shared_activity", "witnessed", target=target, action=text)
         DL.note_shared(state, target)
     elif event == "confide":
@@ -678,11 +698,18 @@ def final_decision(state, decision):
 
 
 # --------------------------------------------------------------------------- view for the frontend
+def reachable(state, room_id):
+    """Can the player walk there from where they are (ignoring locks)? The garden only joins the hallway."""
+    via = ROOM_LINKS.get(room_id) or ROOM_LINKS.get(state["room"])
+    return not via or state["room"] == via or room_id == via or room_id == state["room"]
+
+
 def room_view(state, room_id):
     r = ROOMS[room_id]
     return {"id": room_id, "name": r["name"], "description": r["description"], "locked": is_locked(state, room_id),
-            "forbidden": r["forbidden"], "searched": not state["room_items"][room_id],
-            "mira_here": mira_room(state) == room_id, "current": state["room"] == room_id}
+            "forbidden": r["forbidden"], "searched": not state["room_items"].get(room_id),
+            "mira_here": mira_room(state) == room_id, "current": state["room"] == room_id,
+            "reachable": reachable(state, room_id), "via": ROOM_LINKS.get(room_id)}
 
 
 def view(state):
@@ -704,10 +731,12 @@ def view(state):
                          "devotion_met": R.devotion_met(state["rel"]), "threshold": R.DEVOTION_THRESHOLD},
         "mira": {"activity": a["id"], "label": a["label"], "location": where, "present": present,
                  "awake": not a["asleep"], "can_talk": mira_can_see(state), "scene": SP.pose_for(state, a),
-                 "feeling": E.hint(state) if present and not a["asleep"] else None},
+                 "feeling": (EM.hint_for(state, (state.get("last_line") or {}).get("expression") if fresh else None)
+                             if present and not a["asleep"] else None)},
         # What to draw: the room's background and the single central Mira (Python decides; see sprites.py).
         "stage": SP.stage_view(state, a, present, fresh),
         "inventory": [{"id": i, **ITEMS[i]} for i in state["inventory"]],
+        "features": features_view(state),
         "choices": available_choices(state),
         "escape": escape_outlook(state),
         "knowledge": K.ledger(state),
@@ -720,3 +749,72 @@ def view(state):
         # True when Mira's line belongs to the latest action (or is the scripted opening).
         "mira_spoke": fresh,
     }
+
+
+# --------------------------------------------------------------------------- things to look at (Phase 3.5)
+# room -> feature id -> {name, look (what you see), mira (what changes if she is with you), secret, record}
+# Looking takes a little time. Only the "secret" features matter to her: she sees you study them.
+FEATURES = {
+    "garden": {
+        "roses": {"name": "Black roses",
+                  "look": "The roses are so dark they look black until the light finds them. Every stem has been "
+                          "pruned by hand, and the oldest bush, by the wall, is thicker than your wrist.",
+                  "mira": "\"That one was the first,\" Mira says softly, watching you. \"I planted it the winter I came here.\""},
+        "moon_flowers": {"name": "Moon flowers",
+                         "look": "Pale flowers fold shut in the daylight and open after dark. One bed is set apart, "
+                                 "ringed with stones, and the soil there is newer than the rest.",
+                         "mira": "Mira's smile thins as you lean over the ringed bed. \"Not that one, darling. Those are "
+                                 "resting.\"",
+                         "secret": True, "record": "garden_secret_noticed"},
+        "fountain": {"name": "Stone fountain",
+                     "look": "The fountain has been dry for years. Around the basin, half hidden by moss, someone has "
+                             "carved: 'Seven days to be loved. Forever to be kept.'",
+                     "mira": "\"My mother had that carved,\" Mira says. \"She thought it was romantic.\"",
+                     "record": "fountain_read"},
+        "bench": {"name": "Iron bench",
+                  "look": "An iron bench for two faces the roses. One side is worn smooth; the other looks barely used. "
+                          "Someone has scratched a small tally into the armrest: seven marks, then a line through them.",
+                  "mira": "Mira sits on the worn side and pats the cold iron beside her."},
+        "walls": {"name": "Garden walls",
+                  "look": "The walls are three times your height and smooth as glass. Climbing roses cover them, thorns "
+                          "turned outward. There is no door but the one back into the hallway.",
+                  "mira": "\"Pretty, aren't they? The roses keep the walls company.\" She doesn't look at the wall at all."},
+    },
+}
+
+
+def features_view(state):
+    room = state["room"]
+    seen = set(state["flags"].get("examined", []))
+    return [{"id": fid, "name": f["name"], "seen": f"{room}:{fid}" in seen}
+            for fid, f in FEATURES.get(room, {}).items()]
+
+
+def examine(state, feature_id):
+    """Look closely at something in the room. Takes a little time; she notices if she's watching."""
+    blocked = _guard(state)
+    if blocked:
+        return blocked
+    room = state["room"]
+    feature = FEATURES.get(room, {}).get(feature_id)
+    if not feature:
+        return _result(False, "There is nothing like that here.")
+    seen = state["flags"].setdefault("examined", [])
+    key = f"{room}:{feature_id}"
+    first = key not in seen
+    if first:
+        seen.append(key)
+    watching = mira_can_see(state)
+    msg = feature["look"] + (" " + feature["mira"] if watching and feature.get("mira") else "")
+    deltas, mira_event, context = {}, None, None
+    if watching and feature.get("secret") and first:
+        deltas = apply(state, "garden_secret_witnessed")
+        EV.record(state, feature["record"], "witnessed", room=room, action="Studied the ringed moon-flower bed.",
+                  reaction="She told them those flowers are 'resting'.")
+        mira_event = "garden_secret"
+        context = ("The player is studying the ringed moon-flower bed with the newer soil, the one you never let anyone "
+                   "touch. You don't explain it. You change the subject sweetly, with a thread of warning.")
+    elif watching and feature.get("record") and not feature.get("secret") and first:
+        EV.record(state, feature["record"], "witnessed", room=room, action=f"Looked at the {feature['name'].lower()}.")
+    events = advance(state, 1)
+    return _result(True, log(state, msg), mira_event, context, events=events, deltas=deltas)
