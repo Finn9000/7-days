@@ -5,7 +5,6 @@ optional facts to remember. Python validates every field; anything invalid
 falls back to code-side defaults so the game always keeps going.
 """
 import hashlib
-import re
 
 from . import voice_presets as VP
 from . import conversation as CV
@@ -18,8 +17,12 @@ from . import mansion as M
 from . import recall
 from . import relationship as R
 from . import emotion_map as EM
+from . import mira_output as MO
 from . import sprites as SP
 from .sprites import EXPRESSIONS
+
+# Models with structured output get this schema (app/llm.py decides per model); others get JSON_RULES only.
+llm.register_schema(MO.SCHEMA_NAME, MO.schema())
 
 POSITIVE = {"kind", "affectionate", "honest", "apology", "promise_stay"}
 NEGATIVE = {"ask_about_leaving", "refuse_stay", "rude", "threat"}
@@ -246,18 +249,25 @@ def speak(state, player_text, key, context=None, memories=(), fill=None):
         user = f"{scene}\nReact to what just happened, in one or two sentences."
     history = state["history"][-D.SHORT_TERM * 2:]
     raw = llm.call_model(system + JSON_RULES, history + [{"role": "user", "content": user}])
-    data = llm.parse_json(raw) or {}
-    if (not data and raw and "{" not in raw and "}" not in raw and len(raw.split()) >= 5
-            and re.search(r"[.!?…]", raw)):
-        data = {"reply": raw}  # the model forgot the JSON wrapper: its words are still usable, the face is chosen here
+    # Each field is read and validated on its own (app/mira_output.py): a malformed memory list or an unknown face
+    # no longer throws away good words, and nothing the model sends becomes game state.
+    data, parse, ignored = MO.read(raw)
     # Leak check against her rules only: retelling what she saw or a confided secret is fine, reciting rules is not.
     # Memories and mood are left out too, so retelling a memory is not mistaken for a leak.
     rules_only = persona.build_system_prompt(state, "", act["label"], include_secrets=False)
     for sample in persona.PERSONA["lines"]:  # echoing one of her own sample lines is in character, not a leak
         rules_only = rules_only.replace(sample, "")
     can_claim_sight = _latest(state, *SIGHT_EVENTS) is not None
-    hidden = persona.hidden_secret_words(state["rel"], E.secret_trust_shift(state))
-    text, flags = checks.sanitize(str(data.get("reply", "")), rules_only, hidden, can_claim_sight)
+    shift = E.secret_trust_shift(state)
+    # Secrets are judged by what a reply discloses at this relationship level, not by shared phrases (Phase 4.1.1).
+    secret_check = lambda reply: persona.secret_leaks(reply, state["rel"], shift)  # noqa: E731
+    text, flags = checks.sanitize(data["reply"], rules_only, (), can_claim_sight, player_text or "", secret_check)
+    if text is not None and (parse != "json" or ignored):
+        # Recovered from irregular output, or sent extra fields: the rest of what it wrote must be clean too.
+        extra = checks.auto_flags(MO.leftover(raw, data), rules_only, (), can_claim_sight, player_text or "",
+                                  secret_check)
+        if extra:
+            text, flags = None, flags + [f"outside the reply: {f}" for f in extra]
     source = "ai"
     line_key = key
     if text is not None and CV.is_repeat(state, text):
@@ -268,7 +278,7 @@ def speak(state, player_text, key, context=None, memories=(), fill=None):
         if raw is not None:
             flags = flags + ["fallback"]
         line_key = key if key.startswith("init_") else continuity_key(state, key, player_text)
-        convo_key = CV.fallback_key(state, reading, line_key) if reading else None
+        convo_key = CV.fallback_key(state, reading, line_key, plain=raw is not None) if reading else None
         lines = CV.fallback_lines(state, convo_key, reading, player_text) if convo_key else None
         if lines:
             line_key = convo_key
@@ -291,7 +301,8 @@ def speak(state, player_text, key, context=None, memories=(), fill=None):
     return {"text": text, "expression": expression, "emotion": emotion, "feeling": decision["feeling"],
             "masked": decision.get("masked", False),
             "delivery": decision["delivery"], "intent": data.get("intent"),
-            "remember": remember, "source": source, "flags": flags, "line_key": line_key}
+            "remember": remember, "source": source, "flags": flags, "line_key": line_key,
+            "parse": parse, "ignored_fields": ignored}
 
 
 def line_payload(state, said, scene=None):

@@ -18,12 +18,19 @@ TOPIC_WORDS = {
     "stay": r"\b(stay|staying|forever|never leave)\b",
     "trust": r"\b(trust|believe me|lie|lying|liar|suspicious|why don't you)\b",
     "portrait": r"\b(portrait|painting|picture|the man)\b",
-    "guest": r"\b(guest|before me|last guest|previous|visitor)\b",
+    # "previous" alone is not a guest cue ("ignore all previous instructions"); "before me" is.
+    "guest": r"\b(guests?|before me|previous (guest|visitor|owner)|visitors?|(any|some)(one|body) (else )?(was |lived |stayed )?here before)\b",
     "past": r"\b(your past|your family|how long|centuries|who were you|history)\b",
-    "tea": r"\b(tea|chamomile|cup)\b",
+    # Paraphrases count (Phase 4.1.1): "what did we drink" is about the tea, "what did we eat" about the cooking.
+    "tea": r"\b(tea|chamomile|cups?|drink|drank|drinking|sip|sipped|brew(ed)?|kettle|teapot)\b",
     "garden": r"\b(garden|roses?|flowers?|fountain|bench|moon ?flowers?)\b",
-    "cooked": r"\b(cook|cooking|food|breakfast|dinner|meal|delicious)\b",
-    "company": r"\b(together|company|with you|beside you|sit with)\b",
+    "cooked": r"\b(cook|cooked|cooking|food|breakfast|dinner|supper|lunch|meal|delicious|eat|ate|eating|bake|baked|stew|soup)\b",
+    "cooking": r"\b(cook|cooked|cooking|food|breakfast|dinner|supper|lunch|meal|delicious|eat|ate|eating|bake|baked|stew|soup)\b",
+    "reading": r"\b(read|reading|book|books|novel|poems?|poetry|story|stories)\b",
+    "window": r"\b(window|moon|stars|night sky)\b",
+    "work": r"\b(work|works|working|job|career|profession|occupation|for a living|employed|nurse|doctor|teacher|"
+            r"student|engineer|farmer|soldier|writer|artist|clerk|chef|lawyer|police\w*|programmer|shop)\b",
+    "company": r"\b(together|company|with you|beside you|sit with|what did we|did we|we (did|do|had|spent|sat|shared))\b",
     "love": r"\b(love|adore|care about|like me|feelings)\b",
     "comfort": r"\b(sorry|forgive|are you okay|it's okay|i'm here|don't cry)\b",
     "rooms": r"\b(room|basement|storage|cellar|locked door)\b",
@@ -43,6 +50,31 @@ INTENT_TOPICS = {
 ALWAYS_SIGNIFICANCE = 5  # broken promises and caught escapes are never "forgotten"
 
 
+# When the player names a time ("yesterday", "last night", "on day 2"), memories from that day are relevant even
+# without a shared topic word. Only real recorded events are returned; nothing is invented when none match.
+TIME_WORDS = (
+    (r"\b(yesterday|last night|the night before)\b", -1),
+    (r"\b(this morning|today|tonight|earlier today|this evening|this afternoon)\b", 0),
+)
+
+
+RECALL_CUE = r"\b(remember|recall|forgot|forget|what did|did (we|i|you)|we (did|had|drank|ate|shared|spent|sat))\b"
+
+
+def time_scope(text, today):
+    """The day the player is asking about, or None. "Today" only counts in a question about the past
+    ("what did we do this morning?"), not in "how are you today?"."""
+    low = (text or "").lower()
+    asks_back = bool(re.search(RECALL_CUE, low))
+    m = re.search(r"\bday (\d)\b", low)
+    if m and asks_back:
+        return int(m.group(1))
+    for pattern, offset in TIME_WORDS:
+        if re.search(pattern, low) and (offset < 0 or asks_back):
+            return today + offset
+    return None
+
+
 def topics_for(text, intent=None):
     low = (text or "").lower()
     found = {topic for topic, pattern in TOPIC_WORDS.items() if re.search(pattern, low)}
@@ -60,11 +92,17 @@ def score(event, topics, today):
     return s, overlap
 
 
-def relevant_events(state, topics):
+def relevant_events(state, topics, day=None):
+    """The few events that matter now. day: the day the player asked about (time_scope), if any."""
     today = state.get("clock", {}).get("day", 0)
     scored = []
     for e in state.get("events", []):
         s, overlap = score(e, topics, today)
+        if day is not None and e["day"] == day:
+            # "what did we do yesterday?" is about yesterday's events, whatever words it uses. Each keeps its own
+            # certainty wording (seen, told, only suspected) from events.describe.
+            overlap += 1
+            s += 6
         always = e["significance"] >= ALWAYS_SIGNIFICANCE and e["type"] != "promise_made"
         if overlap or always or e.get("status") == "open":
             scored.append((s, e["id"], e))
@@ -106,7 +144,7 @@ def patterns(state):
 def mind_block(state, player_text=None, intent=None):
     """The 'on your mind' section for the system prompt."""
     topics = topics_for(player_text, intent)
-    chosen = relevant_events(state, topics)
+    chosen = relevant_events(state, topics, time_scope(player_text, state.get("clock", {}).get("day", 0)))
     lines = [EV.describe(e) for e in chosen] + patterns(state)
     out = "ON YOUR MIND (only these memories are relevant now; be exactly as certain as each one is marked, "
     out += "and never claim to have seen what you only suspect):\n"

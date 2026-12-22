@@ -109,6 +109,11 @@ EVENT_EMOTION = {
     "convo_follow_past": ("desire", "low"), "convo_follow_mira": ("amusement", "medium"),
     "convo_follow_player": ("caring", "low"), "convo_follow_leave": ("annoyance", "low"),
     "convo_follow_mansion": ("curiosity", "low"), "convo_follow_sleep": ("amusement", "low"),
+    # what kind of question it was (Phase 4.1.1 fallbacks)
+    "convo_meta": ("confusion", "low"), "convo_forbidden": ("annoyance", "low"), "convo_key": ("disapproval", "low"),
+    "convo_unknown": ("confusion", "low"), "convo_guest_hidden": ("nervousness", "low"),
+    "convo_guest_hint": ("sadness", "low"), "convo_guest_told": ("grief", "medium"),
+    "convo_painful": ("sadness", "low"), "convo_plain": ("neutral", None),
     # her strongest hidden feeling colouring idle talk (mira_ai.continuity_key)
     "mood_abandonment_fear": ("fear", None), "mood_frustration": ("annoyance", None),
     "mood_possessiveness": ("possessiveness", None), "mood_loneliness": ("desire", "low"),

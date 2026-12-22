@@ -1,4 +1,6 @@
 """Mira's persona card. The system prompt is rebuilt from it on every turn."""
+import re
+
 from . import emotion as E
 from . import relationship as R
 
@@ -48,6 +50,75 @@ def revealed_secrets(rel, trust_shift=0):
 def hidden_secret_words(rel, trust_shift=0):
     unlocked = {s["id"] for s in revealed_secrets(rel, trust_shift)}
     return [w for s in PERSONA["secrets"] if s["id"] not in unlocked for w in s["words"]]
+
+
+# What counts as giving a secret away (Phase 4.1.1). A shared phrase is not a disclosure: "No other guest has
+# stayed here before you" denies the secret, it doesn't reveal it. Two levels:
+#   exists   the secret's bare existence ("there was someone before you"). Allowed as a hint once Trust is
+#            within HINT_MARGIN, as the prompt allows; a denial is always allowed.
+#   details  what happened, who, why. Allowed only once the secret is earned.
+SECRET_SIGNS = {
+    "last_guest": {
+        "exists": (r"\b(last|previous|former|another) (guest|visitor)s?\b",
+                   r"\b(other|one|a|the) (guest|visitor)s? (before|here before|came|stayed|lived|was here)\b",
+                   r"\bguests?\b[^.!?]{0,30}\bbefore you\b",
+                   r"\b(someone|somebody|a man|another (man|one)|he|him)\b[^.!?]{0,50}\bbefore you\b",
+                   r"\bbefore you\b[^.!?]{0,50}\b(he|him|his|someone|somebody|a man)\b",
+                   r"\bthere (was|were|used to be) (someone|somebody|a man|another|others)\b",
+                   r"\b(you're|you are) not (my|the) first\b",
+                   # "A few, long ago. They did not stay." admits there were others (found in the Phase 4.1.1 rerun)
+                   r"\b(a few|several|one or two|once or twice|only once|a handful)\b[^.!?]{0,30}\b(visitors?|guests?|"
+                   r"came|stayed|long ago|over the years)\b",
+                   r"\b(they|none( of them)?|neither) (did not|didn't|never|could not|couldn't) stay\b", r"\bnone stayed\b"),
+        "details": (r"\bseventh night\b", r"\btried to (leave|escape|run|get away)\b", r"\bwhat (i did|happened) to him\b",
+                    r"\b(sent|drove) him (away|off)\b", r"\b(killed|buried|locked|kept|lost) him\b",
+                    r"\bthe (man|one) in the portrait (was|is) (a|my|the) (guest|visitor)\b", r"\bhe (stayed|lived) here\b"),
+    },
+    "loneliness": {
+        "exists": (),
+        "details": (r"\bterrified of being alone\b", r"\bchoose me freely\b",
+                    r"\b(ultimatum|seven days) (is|was) (really )?(a|my) test\b"),
+    },
+}
+DENIAL = re.compile(r"\b(no|not one|not a single|never (a|any|another|an?other))\s+(other\s+)?(guest|one|body|soul|visitor)s?\b|"
+                    r"\b(nobody|no one|no-one)\b|\bnone\b(?! (stayed|of them|did|could|were|lasted))|\bnever (been )?(any|some)(one|body)\b|\b(only|just) you\b|"
+                    r"\b(you're|you are) (my|the) (very )?first\b", re.I)
+# A bare "No, darling." only answers a question she has just repeated ("Another guest? No, darling."). Inside a
+# statement it denies nothing: "No, darling, there was someone before you" still gives the secret away.
+ANSWER_NO = re.compile(r"^\s*no\b[\s,]*(darling|dear|sweetheart|love|my dear)?\b", re.I)
+
+
+def _sentences(text):
+    return [x for x in re.split(r"(?<=[.!?…])\s+", text.replace("\u2019", "'")) if x.strip()]
+
+
+def _denied(sentences, i):
+    """Whether sentence i, which matches a sign, is a denial: on its own, or as a question she then answers no."""
+    low = sentences[i]
+    if not low.rstrip().endswith("?"):
+        return bool(DENIAL.search(low))
+    window = sentences[i:i + 3]
+    return bool(DENIAL.search(" ".join(window))) or any(ANSWER_NO.match(x) for x in window[1:])
+
+
+def secret_leaks(text, rel, trust_shift=0):
+    """Secrets this reply gives away that the relationship hasn't earned: a list of 'id (level)' strings."""
+    open_ids = {s["id"] for s in revealed_secrets(rel, trust_shift)}
+    leaks = []
+    for s in PERSONA["secrets"]:
+        if s["id"] in open_ids:
+            continue
+        signs = SECRET_SIGNS.get(s["id"], {})
+        near = rel["trust"] + HINT_MARGIN >= s["min_trust"] + trust_shift
+        sentences = [x.lower() for x in _sentences(text or "")]
+        if any(re.search(p, low) for low in sentences for p in signs.get("details", ())):
+            leaks.append(f"{s['id']} (details)")
+        # When she repeats the question ("Another guest?"), her denial follows in the next sentences:
+        # "Another guest? No, darling. No soul but me." A statement must carry its own denial.
+        elif not near and any(re.search(p, low) and not _denied(sentences, i)
+                              for i, low in enumerate(sentences) for p in signs.get("exists", ())):
+            leaks.append(f"{s['id']} (exists)")
+    return leaks
 
 
 # How openly she answers, by kind of question (Phase 3.5 correction: she was evasive about ordinary things).

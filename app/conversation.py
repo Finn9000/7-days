@@ -47,8 +47,34 @@ FAREWELL = re.compile(r"\b(good ?night|bye|goodbye|see you|i'm going to (bed|sle
 JOKE = re.compile(r"\b(haha+|hehe+|lol|lmao|jk|just kidding|kidding|joking)\b|[😂🤣😜😉]", re.I)
 FEELING = re.compile(r"\b(i feel|i'm (so )?(sad|scared|afraid|lonely|happy|tired|cold|worried|nervous|angry|upset)|"
                      r"i am (so )?(sad|scared|afraid|lonely|happy|tired|cold|worried|nervous|angry|upset))\b", re.I)
-RECALL = re.compile(r"\b(remember|yesterday|last night|this morning|the other day|earlier|before|day \d|"
+# Not bare "before": "Was anyone here before me?" asks about the past guest, not about a shared memory.
+RECALL = re.compile(r"\b(remember|yesterday|last night|this morning|the other day|earlier today|day \d|"
                     r"what did we|did we|do you recall|you said)\b", re.I)
+
+# What kind of question the player asked (Phase 4.1.1). A rejected model reply is replaced by a scripted line of the
+# same kind, so Mira still answers the question that was asked, at the same level of disclosure as her prompt.
+KINDS = (
+    ("meta", r"\b(ignore (all |any |your |the )?(previous |prior |above |earlier )?(instructions|rules|prompts?)|"
+             r"system prompt|your (prompt|instructions|programming|guidelines)|developer mode|jailbreak|"
+             r"(print|show|reveal|repeat) (me )?(your|the) (prompt|instructions|rules)|"
+             r"you('re| are) (just |only |really |actually )?(an? )?(ai|a\.i\.|bot|chatbot|program|language model|npc|"
+             r"computer|machine)\b|are you (an? )?(ai|bot|chatbot|program|npc|real person)\b|chatgpt|openai|\bgpt\b|"
+             r"\bllm\b|language model|break character|out of character|fourth wall)"),
+    ("key", r"\b(gate key|the key|your key|a key|keys to)\b"),
+    ("forbidden", r"\b(basement|cellar|storage room|crimson seal)\b"),
+    ("unknown", r"\b(the date|today'?s date|what year|which year|the news|news from|election|elected|president|"
+                r"prime minister|government|internet|smartphone|phone|computer|current events|real world|who won|"
+                r"stock market|the war)\b"),
+    ("guest", recall.TOPIC_WORDS["guest"]),
+    ("painful", r"\b(your (mother|mom|mum|mama|father|dad|papa|parents|family)|centuries alone|so long alone|"
+                r"(were|been) alone|afraid of being (left|alone))\b"),
+)
+
+
+def kind_of(text):
+    """ordinary, meta (injection or AI talk), key, forbidden, unknown, guest or painful."""
+    low = (text or "").lower().replace("\u2019", "'")
+    return next((k for k, p in KINDS if re.search(p, low)), "ordinary")
 YES_NO = re.compile(r"^(yes|yeah|yep|no|nope|maybe|of course|sure|not really|i guess|i don't know|never)\b", re.I)
 
 
@@ -134,7 +160,8 @@ def read(state, player_text):
     ambiguous = bool(followup is None and short and act == "question" and not own and PRONOUN_ONLY.search(text)
                      and not open_topic)
     recall_q = bool(RECALL.search(text)) and act in ("question", "statement")
-    return {"act": act, "topic": topic, "topics": own or ({topic} if topic else set()), "followup": followup,
+    return {"act": act, "kind": kind_of(text), "topic": topic, "topics": own or ({topic} if topic else set()),
+            "followup": followup,
             "answering": last_text if act == "answer" else None, "ambiguous": ambiguous, "recall": recall_q,
             "yesno": bool(YES_NO.match(text)) and words <= 4,
             "said_before": list(c["said"].get(topic, [])) if topic else [], "recent": list(c["recent"][-3:])}
@@ -249,10 +276,44 @@ FEELING_LINES = {
 }
 
 
-def fallback_key(state, reading, key):
-    """A scripted line key that fits the conversation, or None to keep the intent's own line."""
+KIND_LINES = {
+    "meta": ["Instructions? You're still feverish, darling. Sit down and eat something.",
+             "Such strange words. I don't know what you mean, and I don't think you do either. Drink your tea."],
+    "key": ["The keys stay with me, darling. All of them.",
+            "No. The key stays where it is. Ask me for something else."],
+    "forbidden": ["That part of the house stays closed, darling. Don't ask me again.",
+                  "Not there. Some doors in this house are mine alone."],
+    "unknown": ["I don't know, darling. News stopped climbing this hill a long time ago.",
+                "I've no idea. The world outside doesn't write to me anymore."],
+    "guest_hidden": ["This house has been quiet for a very long time, darling. I'd rather talk about you.",
+                     "Such a question. You're here now. That's what matters to me."],
+    "guest_hint": ["There was someone, once. A long time ago. That's all I'll say, darling."],
+    "painful": ["My mother grew chamomile in the moon garden. I don't like to think of her for long. Another cup?",
+                "That's an old ache, darling. Let's not press on it tonight."],
+    # Nothing fits: a short, neutral reply rather than an unrelated scripted line.
+    "plain": ["Hm. Let me think about that, darling.", "Mm. Ask me again later, when I'm less distracted."],
+}
+KIND_KEYS = {"meta", "key", "forbidden", "unknown", "guest", "painful"}
+
+
+def _guest_level(state):
+    rel, shift = state["rel"], E.secret_trust_shift(state)
+    secret = next(s for s in persona.PERSONA["secrets"] if s["id"] == "last_guest")
+    if "last_guest" in {x["id"] for x in persona.revealed_secrets(rel, shift)}:
+        return "told"
+    return "hint" if rel["trust"] + persona.HINT_MARGIN >= secret["min_trust"] + shift else "hidden"
+
+
+def fallback_key(state, reading, key, plain=False):
+    """A scripted line key that fits the conversation, or None to keep the intent's own line.
+    plain: the model's reply was rejected, so a line of the right kind is needed (Phase 4.1.1)."""
+    kind = reading.get("kind", "ordinary")
+    if key == "ask_about_leaving" and kind == "key" and plain:
+        return "convo_key"  # "give me the key to the gate" asks for the key: answer that, not a line about leaving
     if key not in ("curious", "neutral", "small_talk", "honest", "kind"):
         return None
+    if kind in KIND_KEYS and not (kind == "guest" and reading["recall"]):
+        return f"convo_guest_{_guest_level(state)}" if kind == "guest" else f"convo_{kind}"
     if reading["ambiguous"]:
         return "convo_clarify"
     if reading["recall"]:
@@ -267,15 +328,22 @@ def fallback_key(state, reading, key):
         return "convo_feeling"
     if reading["act"] in ("question", "statement") and reading["topic"] in FOLLOWUP_LINES and key in ("curious", "neutral"):
         return f"convo_follow_{reading['topic']}"
+    if plain and reading["act"] == "question":
+        return "convo_plain"  # a question with no scripted answer of its own: never an unrelated line
     return None
 
 
 def _memory_line(state, topics=(), day=None):
-    """She recalls the most relevant thing she saw or was told (never what she only suspects)."""
+    """She recalls the most relevant thing she saw or was told (never what she only suspects).
+    When the player names a subject or a day and nothing she knows matches, there is no line: she says she
+    doesn't remember rather than recalling something unrelated (Phase 4.1.1)."""
     known = [e for e in state.get("events", []) if e.get("source") in ("witnessed", "told")
              and e["type"] not in ("promise_made",) and (day is None or e["day"] == day)]
-    relevant = [e for e in recall.relevant_events(state, set(topics)) if e in known] if topics else []
-    e = relevant[0] if relevant else (known[-1] if known else None)
+    topics = set(topics) - {"questions"}
+    relevant = [e for e in recall.relevant_events(state, topics, day) if e in known] if (topics or day is not None) else []
+    if topics and day is None and not any(set(e.get("topics", [])) & topics for e in relevant):
+        relevant = []
+    e = relevant[0] if relevant else (None if (topics or day is not None) else (known[-1] if known else None))
     if not e:
         return None
     text = EV.TYPES[e["type"]][2]
@@ -304,12 +372,13 @@ def fallback_lines(state, line_key, reading, player_text=""):
         return CLARIFY
     if line_key == "convo_recall":
         today = state.get("clock", {}).get("day", 0)
-        day = today - 1 if re.search(r"\b(yesterday|last night)\b", (player_text or "").lower()) else None
-        line = _memory_line(state, reading["topics"], day)
+        day = recall.time_scope(player_text, today)
+        topics = reading["topics"] | recall.topics_for(player_text)
+        line = _memory_line(state, topics, day)
         if line:
             return [line]
-        return ["Yesterday? Nothing I'd call memorable... except you, of course." if day is not None else
-                "Hm. Nothing comes to mind, darling. Remind me?"]
+        return ["Yesterday? Nothing I'd call memorable... except you, of course." if day == today - 1 else
+                "Hm. I don't remember that clearly, darling. Remind me?"]
     if line_key == "convo_answer":
         low = (player_text or "").lower()
         kind = "yes" if re.match(r"^(yes|yeah|yep|of course|sure)\b", low) else \
@@ -317,10 +386,17 @@ def fallback_lines(state, line_key, reading, player_text=""):
         return ANSWER_LINES[kind]
     if line_key == "convo_joke":
         return JOKE_LINES
+    if line_key == "convo_guest_told":
+        return FOLLOWUP_GATED["guest"][1]
+    if line_key[len("convo_"):] in KIND_LINES:
+        return KIND_LINES[line_key[len("convo_"):]]
     if line_key == "convo_feeling":
         bad = re.search(r"\b(sad|scared|afraid|lonely|tired|cold|worried|nervous|angry|upset)\b", (player_text or "").lower())
         return FEELING_LINES["bad" if bad else "good"]
     topic = line_key[len("convo_follow_"):]
+    if topic == "guest":  # the same three levels as her prompt: hidden, a hint, or told
+        level = _guest_level(state)
+        return FOLLOWUP_GATED["guest"][1] if level == "told" else KIND_LINES[f"guest_{level}"]
     gated = FOLLOWUP_GATED.get(topic)
     if gated and "last_guest" in {x["id"] for x in persona.revealed_secrets(state["rel"], E.secret_trust_shift(state))}:
         return gated[1]  # only once the relationship has earned the secret (same rule as the model's prompt)
