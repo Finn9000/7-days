@@ -292,17 +292,23 @@ def speak(state, player_text, key, context=None, memories=(), fill=None):
     decision = EM.decide(state, line_key, emotion, expression, text, source)
     emotion, expression = decision["label"], decision["face"]
     CV.after_line(state, reading, text)
-    remember = []
+    remember, memory_check = [], []
     candidates = data.get("remember") if isinstance(data.get("remember"), list) else []
     for item in (candidates[:2] if source == "ai" else []):
         item = D.clean(item)[:140]
         if item and not D.is_small_talk(item) and not any(s in item.lower() for s in D.SENSITIVE):
-            remember.append(item)
+            # Phase 4.2.1: kept only when the player's own message says it. The model proposes; Python decides.
+            check = D.ground(item, player_text or "")
+            memory_check.append(check)
+            if check["accepted"]:
+                remember.append(item)
+    if any(not c["accepted"] for c in memory_check):
+        flags = flags + ["memory not grounded"]  # diagnostics only: never shown to the player
     return {"text": text, "expression": expression, "emotion": emotion, "feeling": decision["feeling"],
             "masked": decision.get("masked", False),
             "delivery": decision["delivery"], "intent": data.get("intent"),
             "remember": remember, "source": source, "flags": flags, "line_key": line_key,
-            "parse": parse, "ignored_fields": ignored}
+            "parse": parse, "ignored_fields": ignored, "memory_check": memory_check}
 
 
 def line_payload(state, said, scene=None):

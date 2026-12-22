@@ -153,8 +153,12 @@ def talk(state, player_id, text):
     said = _mira_says(state, player_id, key, player_text=text, context=context)
     intent = forced or mira_ai.classify(state, said, text)
     result = M.apply_talk(state, intent, text, denial, mira_asked)
-    _remember(state, player_id, D.extract_facts(text))
-    _remember(state, player_id, [("told", f"The player said: {f}", 3, False) for f in said["remember"]])
+    extracted = D.extract_facts(text)
+    _remember(state, player_id, extracted)
+    # The model's facts were already checked against the player's words (mira_ai); a copy of one Python extracted
+    # itself is not stored twice.
+    _remember(state, player_id, [("told", f"The player said: {f}", 3, False) for f in said["remember"]
+                                 if not any(D.same_fact(f, e[1]) for e in extracted)])
     result["message"] = None
     out = _finish(state, player_id, result)
     out["intent"] = result.get("event")

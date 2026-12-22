@@ -114,6 +114,7 @@ EVENT_EMOTION = {
     "convo_unknown": ("confusion", "low"), "convo_guest_hidden": ("nervousness", "low"),
     "convo_guest_hint": ("sadness", "low"), "convo_guest_told": ("grief", "medium"),
     "convo_painful": ("sadness", "low"), "convo_plain": ("neutral", None),
+    "convo_conflict": ("curiosity", "medium"),  # Phase 4.2.1: they said two things that don't fit
     # her strongest hidden feeling colouring idle talk (mira_ai.continuity_key)
     "mood_abandonment_fear": ("fear", None), "mood_frustration": ("annoyance", None),
     "mood_possessiveness": ("possessiveness", None), "mood_loneliness": ("desire", "low"),
