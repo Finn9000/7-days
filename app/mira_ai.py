@@ -162,6 +162,8 @@ def _latest(state, *types):
 def _pick_fresh(lines, state):
     """A scripted line she hasn't said recently, when there is one."""
     fresh = [l for l in lines if not CV.is_repeat(state, l)] or lines
+    # Phase 4.2.2: not a line that asks again what they have already answered, when another will do.
+    fresh = [l for l in fresh if not CV.reasks(state, l)] or fresh
     return _pick(fresh, state)
 
 
@@ -291,6 +293,9 @@ def speak(state, player_text, key, context=None, memories=(), fill=None):
     # One decision for face and voice: line emotion reconciled with her words, her mood and recent history.
     decision = EM.decide(state, line_key, emotion, expression, text, source)
     emotion, expression = decision["label"], decision["face"]
+    # Diagnostics only (Phase 4.2.2): the model asked again something already answered. The reply is still used.
+    if source == "ai" and CV.reasks(state, text):
+        flags = flags + ["asked again"]
     CV.after_line(state, reading, text)
     remember, memory_check = [], []
     candidates = data.get("remember") if isinstance(data.get("remember"), list) else []

@@ -104,6 +104,9 @@ def thread(state):
     c.setdefault("said", {})
     c.setdefault("turns", 0)
     c.setdefault("facts", [])
+    c.setdefault("mentions", [])  # Phase 4.2.2
+    c.setdefault("stack", [])
+    c.setdefault("asked", [])
     return c
 
 
@@ -147,28 +150,55 @@ def read(state, player_text):
     last_topics = topics_for(last_text) - {"player", "mira"}  # her "about me" is about herself: not a subject cue
     followup = None
     short = words <= 7
-    if (short and (FOLLOWUP.match(text) or (PRONOUN_ONLY.search(text) and not own)) and not own) or \
+    refs = resolve_refs(state, text)  # Phase 4.2.2: what "it", "he", "they" point at
+    ftype, rest = _ftype_match(text) if short else (None, "")
+    if ftype and own and not topics_for(rest):
+        own = set()  # "How long ago?": the words are the follow-up itself, not a subject of their own
+    if (short and (FOLLOWUP.match(text) or ftype or (PRONOUN_ONLY.search(text) and not own)) and not own) or \
             (act == "answer" and not own and YES_NO.match(text)):
         if last_text:
             followup = last_text
-    topic = _main_topic(own) if own else None
+    ref_topic = next((r["entity"]["topic"] for r in refs if r["entity"] and r["entity"]["topic"]), None)
+    topic = _main_topic(own) if own else ref_topic
     if not topic and followup:
         # "What happened?" asks about what her last line added, not the subject they had already raised.
         new = (last_topics - ({open_topic} if open_topic else set())) & SUBJECTS
-        asks_new = bool(NEW_INFO.match(text))
+        # "Why?", "Really?", "Go on", "When?" ask about what she said on the subject; "What happened?" and "Who?" may ask
+        # about something new her line brought up (Phase 4.2.2).
+        asks_new = bool(NEW_INFO.match(text)) and ftype not in ("reason", "doubt", "elaborate", "when")
         if open_topic and open_topic in last_topics and not (asks_new and new):
             topic = open_topic  # "Really?" / "Go on": stay on the subject she is still talking about
         else:
             topic = _main_topic(new) if new else (open_topic or _main_topic(last_topics))
     if not topic and act == "answer":
         topic = _main_topic(last_topics) or open_topic
+    # Coming back to an earlier subject: named again, or "going back to what you said earlier".
+    stack = [x for x in c["stack"] if c["turns"] - x["turn"] <= STACK_LIFE]
+    if not own and not ref_topic and RETURN_CUE.search(text) and len(stack) >= 2:
+        topic = stack[-2]["topic"]
+    returning = topic if topic and topic in [x["topic"] for x in stack[:-1]] else None
     ambiguous = bool(followup is None and short and act == "question" and not own and PRONOUN_ONLY.search(text)
-                     and not open_topic)
-    recall_q = bool(RECALL.search(text)) and act in ("question", "statement")
+                     and not open_topic and not any(r["entity"] for r in refs))
+    # "Going back to what you said earlier" picks up a subject; it is not a question about a shared memory.
+    recall_q = bool(RECALL.search(text)) and act in ("question", "statement") and not (returning and RETURN_CUE.search(text))
     # What they say about themselves (job, family, origin), and whether it contradicts what they said before.
     facts = D.personal_facts(text)
     clash = D.conflicts(facts, c["facts"])
-    return {"facts": facts, "conflict": clash[0] if clash else None,"act": act, "kind": kind_of(text), "topic": topic, "topics": own or ({topic} if topic else set()),
+    kind = kind_of(text)
+    if kind == "ordinary":  # a guarded referent or subject keeps its guard ("What happened to him?")
+        kind = _ref_kind(refs) or ("guest" if topic == "guest" else "ordinary")
+    # Her questions: what they already answered, half-answered, or let pass.
+    answered = [q for q in c["asked"] if q.get("answer")]
+    pending = pending_question(state)
+    partial = next((q for q in reversed(answered) if not q.get("complete") and c["turns"] - q["turn"] <= 3), None)
+    return {"text": text, "own_topics": own, "refs": refs, "ftype": ftype if followup else None,
+            "parts": question_parts(text) if act in ("question", "statement") else [],
+            "returning": returning, "about_player": about_player(text) if act in ("question", "statement") else None,
+            "asked_answered": [q for q in answered if q.get("complete")][-3:][::-1],
+            "asked_partial": partial,
+            "unanswered": pending["q"] if pending and act in ("question", "greeting", "farewell", "joke") else None,
+            "facts": facts, "conflict": clash[0] if clash else None, "act": act, "kind": kind, "topic": topic,
+            "topics": own or ({topic} if topic else set()),
             "followup": followup,
             "answering": last_text if act == "answer" else None, "ambiguous": ambiguous, "recall": recall_q,
             "yesno": bool(YES_NO.match(text)) and words <= 4,
@@ -199,7 +229,8 @@ def block(state, reading):
     if reading["recall"]:
         lines.append("They are asking about something earlier. Use ON YOUR MIND and what you were TOLD; if it isn't "
                      "there, you don't remember it clearly; say so rather than inventing it.")
-    guide = kind_guidance(state, reading)
+    lines += continuity_lines(state, reading)
+    guide = None if reading.get("parts") else kind_guidance(state, reading)
     if guide:
         lines.append(guide)
     if reading.get("conflict"):
@@ -316,9 +347,622 @@ def is_repeat(state, text, threshold=0.8):
     return any(similar(text, r) >= threshold for r in thread(state)["recent"])
 
 
+# --------------------------------------------------------------------------- Phase 4.2.2: continuity
+# What "it", "he" or "they" refers to, what kind of follow-up a short question is, questions with several parts,
+# subjects they come back to, the questions she asked and what they answered, and recall kept to what she knows.
+# All deterministic; only state["convo"] is written, and only by after_line.
+MENTIONS = 8        # things recently named by either of them, for pronouns
+MENTION_LIFE = 4    # exchanges a mention stays available to a pronoun
+STACK = 3           # recent subjects they can come back to
+STACK_LIFE = 10     # exchanges before a subject on the stack is forgotten
+ASKED = 6           # her recent questions, with what they answered
+PARTS = 3           # question parts read in one message
+
+_REL_PRONOUN = {
+    "sister": ("she",), "mother": ("she",), "mum": ("she",), "mom": ("she",), "grandmother": ("she",),
+    "aunt": ("she",), "wife": ("she",), "daughter": ("she",), "girlfriend": ("she",), "niece": ("she",),
+    "brother": ("he",), "father": ("he",), "dad": ("he",), "grandfather": ("he",), "uncle": ("he",),
+    "husband": ("he",), "son": ("he",), "boyfriend": ("he",), "nephew": ("he",),
+    "parents": ("they",), "family": ("they",), "children": ("they",), "kids": ("they",), "friends": ("they",),
+    "friend": ("he", "she", "they"), "cousin": ("he", "she", "they"), "partner": ("he", "she", "they"),
+}
+_REL_WORDS = "|".join(sorted(_REL_PRONOUN, key=len, reverse=True))
+
+# id, pattern, pronoun classes, kind, topic, name, whose line it counts in ("any", "mira" or "player").
+_ENTITY_ROWS = [
+    ("portrait_man", r"\bthe (man|gentleman) in the (portrait|painting|picture)\b", ("he",), "person", "portrait",
+     "the man in the portrait", "any"),
+    ("portrait", r"\b(portrait|painting|picture)\b", ("it",), "art", "portrait", "the portrait", "any"),
+    ("guest", r"\b(guests?|visitors?|(some|any)(one|body) (else )?(was |lived |stayed )?here before|before me)\b",
+     ("he", "they"), "person", "guest", "the guest", "any"),
+    ("mira_mother", r"\bmy (mother|mum|mama)\b", ("she",), "person", "past", "your mother", "mira"),
+    ("mira_mother", r"\byour (mother|mum|mom|mama)\b", ("she",), "person", "past", "your mother", "player"),
+    ("mira_father", r"\bmy (father|papa)\b", ("he",), "person", "past", "your father", "mira"),
+    ("mira_father", r"\byour (father|dad|papa)\b", ("he",), "person", "past", "your father", "player"),
+    ("roses", r"\b(roses|flowers|moon ?flowers)\b", ("they",), "plant", "garden", "the roses", "any"),
+    ("rose", r"\bthe (first )?rose\b", ("it",), "plant", "garden", "the rose", "any"),
+    ("garden", r"\bgarden\b", ("it",), "place", "garden", "the garden", "any"),
+    ("fountain", r"\bfountain\b", ("it",), "object", "garden", "the fountain", "any"),
+    ("gate", r"\b(gate|front door)\b", ("it",), "door", "gate", "the gate", "any"),
+    ("keys", r"\bkeys\b", ("they",), "key", "locks", "the keys", "any"),
+    ("key", r"\b(gate key|the key|a key|your key)\b", ("it",), "key", "locks", "the key", "any"),
+    ("locks", r"\b(locks|locked doors|the doors)\b", ("they",), "door", "locks", "the locks", "any"),
+    ("basement", r"\b(basement|cellar)\b", ("it",), "door", "basement", "the basement", "any"),
+    ("storage", r"\bstorage room\b", ("it",), "door", "storage room", "the storage room", "any"),
+    ("seal", r"\b(crimson )?seal\b", ("it",), "object", "rooms", "the seal", "any"),
+    ("mansion", r"\b(mansion|this house|the house|manor)\b", ("it",), "place", "mansion", "the house", "any"),
+    ("tea", r"\b(tea|chamomile)\b", ("it",), "drink", "tea", "the tea", "any"),
+    ("book", r"\b(a|the|this|that|my|your) (book|novel)\b", ("it",), "book", "reading", "the book", "any"),
+    ("books", r"\bbooks\b", ("they",), "book", "reading", "the books", "any"),
+    ("woods", r"\bthe (woods|forest)\b", ("it",), "place", "outside", "the woods", "any"),
+    ("wolves", r"\bwolves\b", ("they",), "animal", "outside", "the wolves", "any"),
+    ("village", r"\b(village|town)\b", ("it",), "place", "outside", "the village", "any"),
+    ("locket", r"\blocket\b", ("it",), "object", None, "the locket", "any"),
+    ("hallway", r"\b(hallway|corridor)\b", ("it",), "place", "hallway", "the hallway", "any"),
+    ("kitchen", r"\bkitchen\b", ("it",), "place", "kitchen", "the kitchen", "any"),
+    ("fireplace", r"\b(fireplace|the fire)\b", ("it",), "object", "living room", "the fire", "any"),
+    ("girl", r"\ba (girl|woman|lady)\b", ("she",), "person", None, "the girl", "any"),
+    ("man", r"\ba (man|boy)\b", ("he",), "person", None, "the man", "any"),
+]
+# The player's own relatives: "my sister" in their words, "your sister" in hers.
+for _rel, _prons in _REL_PRONOUN.items():
+    _kind = "people" if _prons == ("they",) else "person"
+    _ENTITY_ROWS.append((f"player_{_rel}", rf"\b(?:my|(?:i have|i've got|i had|i've) (?:a|an|one)) "
+                         rf"(?:(?:little|younger|older|big|elder|twin|best|only) )?{_rel}\b",
+                         _prons, _kind, "player", f"their {_rel}", "player"))
+    _ENTITY_ROWS.append((f"player_{_rel}", rf"\byour (?:(?:little|younger|older|big|elder|twin|best|only) )?{_rel}\b",
+                         _prons, _kind, "player", f"their {_rel}", "mira"))
+ENTITIES = tuple(dict(zip(("id", "pattern", "prons", "kind", "topic", "name", "who"), row)) for row in _ENTITY_ROWS)
+
+PRONOUNS = {"it": "it", "its": "it", "he": "he", "him": "he", "his": "he", "himself": "he", "she": "she",
+            "her": "she", "hers": "she", "herself": "she", "they": "they", "them": "they", "their": "they",
+            "theirs": "they", "themselves": "they"}
+# "it" that refers to nothing ("it's late", "is it true?", "how's it going").
+DUMMY_IT = re.compile(
+    r"\b(it'?s (so |very |getting |too |really )?(okay|ok|fine|alright|all right|late|early|cold|warm|dark|quiet|nice|"
+    r"lovely|true|fair|over|nothing|time|been|hard|strange|weird|raining|snowing)|it is (late|cold|dark|true|fine)|"
+    r"is it (true|so|okay|ok|late|fine)|what time is it|how(?: i|')s it going|it seems|it looks like|i (mean|meant) it|"
+    r"(like|love|hate) it here|make it|got it|forget it|that'?s it|i see it now|is it me)\b")
+# Words that say what kind of thing is meant: "Who painted it?" is about something painted, not the hallway.
+CUES = (
+    (r"\b(paint|painted|painter|painting|drew|drawn|draw|sketch\w*|framed|frame|hung|hang|hangs)\b", {"art"}),
+    (r"\b(plant|planted|plants|grow|grew|grown|bloom\w*|water|watered|smell|smells|prune|pruned|pick|picked)\b",
+     {"plant", "place"}),
+    (r"\b(open|opened|opens|unlock\w*|lock|locked|shut|leads?|behind|go down|inside)\b", {"door", "key", "place"}),
+    (r"\b(drink|drank|brew\w*|taste|tastes|sip|cup|pour\w*)\b", {"drink"}),
+    (r"\b(read|reading|wrote|write|written|author|pages?)\b", {"book"}),
+    (r"\b(alive|dead|die|died|named|name|happy|unhappy|lonely|miss|missed|love|loved|look like|looked like|run away|"
+     r"ran away|went|leave|left|how old|kind to you|hurt|cry|cried|say|said)\b", {"person", "people"}),
+)
+
+
+def _clean(text):
+    return (text or "").lower().replace("\u2019", "'")
+
+
+def entities_in(text, who):
+    """The things a line names, each once, in order: {id, prons, kind, topic, name, pos}."""
+    low = _clean(text)
+    found = {}
+    for ent in ENTITIES:
+        if ent["who"] not in ("any", who) or ent["id"] in found:
+            continue
+        m = re.search(ent["pattern"], low)
+        if m:
+            found[ent["id"]] = {k: ent[k] for k in ("id", "prons", "kind", "topic", "name")} | {"pos": m.start()}
+    # "the man in the portrait" names a man, and the portrait he is in: keep both, they take different pronouns.
+    return sorted(found.values(), key=lambda e: e["pos"])
+
+
+def pronouns_in(text):
+    """(class, word, position) for each pronoun class used, first use only. "this"/"that" only at the end
+    ("Who painted that?"), where they point at a thing rather than at what was said."""
+    low = _clean(text)
+    dummy = [m.span() for m in DUMMY_IT.finditer(low)]
+    out, seen = [], set()
+    for m in re.finditer(r"\b(" + "|".join(PRONOUNS) + r")\b", low):
+        cls = PRONOUNS[m.group(1)]
+        if cls in seen or (cls == "it" and any(a <= m.start() < b for a, b in dummy)):
+            continue
+        seen.add(cls)
+        out.append((cls, m.group(1), m.start()))
+    end = re.search(r"\b(this|that)\s*[?.!…]*$", low)
+    # Not "Why do you say that?" or "Why is that?": those point at what she said, not at a thing.
+    about_words = re.search(r"\b(say|said|mean|meant|think|believe|know|hear|heard|why is|how is|why was)\s+(this|that)"
+                            r"\s*[?.!…]*$", low)
+    if end and "it" not in seen and not about_words:
+        out.append(("it", end.group(1), end.start()))
+    return out
+
+
+def _cue_kinds(text):
+    low = _clean(text)
+    kinds = set()
+    for pattern, allowed in CUES:
+        if re.search(pattern, low):
+            kinds |= allowed
+    return kinds
+
+
+def _choose(cands, allowed):
+    """One candidate, or several when it can't be told which."""
+    if allowed:
+        fit = [e for e in cands if e["kind"] in allowed]
+        cands = fit or cands
+    if len(cands) > 1:
+        things = [e for e in cands if e["kind"] != "place"]  # "the portrait in the hallway": the portrait
+        if len(things) == 1:
+            cands = things
+    return cands
+
+
+def resolve_refs(state, text):
+    """What each pronoun in the player's message refers to. Only things actually named in the conversation are
+    candidates; when two fit equally the reference is ambiguous, never a guess. Never changes state."""
+    c = thread(state)
+    last = state.get("last_line") or {}
+    last_text = last.get("text") if last.get("speaker") == "Mira" else ""
+    own = entities_in(text, "player")
+    allowed = _cue_kinds(text)
+    # Newest first: her last line, then earlier mentions, each line a group of its own.
+    groups = []
+    if last_text:
+        groups.append(entities_in(last_text, "mira"))
+    keyed = {}
+    for m in reversed(c["mentions"]):
+        if c["turns"] - m["turn"] >= MENTION_LIFE:
+            continue
+        if m["who"] == "mira" and last_text and m.get("src") == last_text[:60]:
+            continue  # the same line as her last one
+        keyed.setdefault((m["turn"], m["who"]), []).append(m)
+    groups += [keyed[k] for k in sorted(keyed, key=lambda k: (k[0], k[1] == "mira"), reverse=True)]
+    refs = []
+    for cls, word, pos in pronouns_in(text):
+        fits = lambda e: cls in e["prons"]  # noqa: E731
+        inner = [e for e in own if fits(e) and e["pos"] < pos]  # "I have a sister. She..."
+        pool = None
+        if inner:
+            pool = _choose(inner, allowed)
+        else:
+            compatible = [[e for e in g if fits(e)] for g in groups]
+            compatible = [g for g in compatible if g]
+            if allowed:  # a thing that fits the words ("painted") beats a nearer one that doesn't
+                pool = next((g for g in compatible if any(e["kind"] in allowed for e in g)), None)
+            if pool is None and compatible:
+                pool = compatible[0]
+            if pool:
+                pool = _choose(pool, allowed)
+        if not pool:
+            continue
+        names = []
+        for e in pool:
+            if e["name"] not in names:
+                names.append(e["name"])
+        if len(pool) == 1:
+            refs.append({"word": word, "class": cls, "entity": pool[0], "ambiguous": False, "candidates": names})
+        else:
+            refs.append({"word": word, "class": cls, "entity": None, "ambiguous": True, "candidates": names[:3]})
+    return refs
+
+
+# A referent that is itself a guarded subject makes the question that kind: "What happened to him?" about the guest
+# is a guest question, at the guest's disclosure level. Only ever makes a question more guarded, never less.
+_REF_KIND = {"guest": "guest", "basement": "forbidden", "storage": "forbidden", "seal": "forbidden", "key": "key",
+             "keys": "key", "mira_mother": "painful", "mira_father": "painful"}
+
+
+def _ref_kind(refs):
+    for r in refs:
+        if r["entity"]:
+            k = _REF_KIND.get(r["entity"]["id"]) or ("guest" if r["entity"]["topic"] == "guest" else None)
+            if k:
+                return k
+    return None
+
+
+# Short follow-ups by what they ask for (Phase 4.2.2 WP4). Checked in this order.
+FTYPES = (
+    ("doubt", r"(really|are you (sure|serious)|you sure|is that (really )?(so|true|right)|is it (really|true)|seriously|"
+              r"honestly|truly|"
+              r"no way|you're (joking|kidding|lying|teasing)|i don't believe)\b"),
+    ("reason", r"(why|how come|how so|what for|for what reason|what makes you (say|think)|because of what)\b"),
+    ("event", r"(what happened|what did (he|she|they|it|you|i) do|what happened next|then what|and then|what next|"
+              r"how did it end|what came next|what did (he|she|they) say)\b"),
+    ("who", r"(who|whose)\b"),
+    ("when", r"(when|since when|how long ago|how long|what day|what time|how many years)\b"),
+    ("elaborate", r"(tell me more|tell me about (it|that|him|her|them)|go on|keep going|continue|more\b|what else|"
+                  r"like what|such as|what do you mean|meaning|explain|elaborate|say more|in what way|"
+                  r"what about (it|that|him|her|them)|and\s*[?.…]*$)"),
+)
+FTYPE_GUIDANCE = {
+    "reason": ("They ask why. Give the reason behind what you just said, in a sentence or two. If you don't know it, "
+               "or won't say, say so plainly."),
+    "doubt": ("They doubt what you just said. Stand by it, or admit you were teasing, in your own way; don't repeat "
+              "it word for word."),
+    "elaborate": "They want more about this. Add one new detail you haven't given yet; don't repeat what you said.",
+    "event": ("They ask what happened. Tell it only from what you saw or were told; if you don't know, say so. "
+              "Invent nothing."),
+    "who": ("They ask who. Name or describe the person only if you know and may tell; otherwise say you don't know "
+            "or won't say."),
+    "when": ("They ask when. Give the time only if you know it; otherwise say you don't remember exactly. Don't "
+             "invent a date."),
+}
+FTYPE_LINES = {
+    "doubt": ["Really, darling. I don't say things I don't mean.",
+              "You doubt me? Ask me again tomorrow and you'll hear the same."],
+    "reason": ["Because it's my house, darling, and my reasons are my own.",
+               "Why? Some things simply are the way they are here."],
+    "elaborate": ["There's not much more to it than that, darling. Not tonight.",
+                  "That's all of it. Or all I'll give you for now."],
+    "event": ["I've told you what I know of it, darling. The rest isn't mine to tell.",
+              "That's as much as I can tell you. Truly."],
+    "who": ["Who? That isn't something I'll tell you tonight, darling.",
+            "No names, darling. Not yet."],
+    "when": ["When? Time runs strangely in this house. I couldn't give you the day.",
+             "I don't keep the days the way you do, darling. I couldn't say exactly."],
+}
+
+
+def _ftype_match(text):
+    low = _clean(text).strip()
+    if not low.startswith("and then"):
+        low = re.sub(r"^(and|but|so|okay|ok|oh|hm+|well|wait)[,\s]+(?=\w)", "", low)
+    for t, p in FTYPES:
+        m = re.match(p, low)
+        if m:
+            return t, low[m.end():]
+    return None, low
+
+
+def followup_type(text):
+    """reason, doubt, elaborate, event, who or when, for a short follow-up; None otherwise."""
+    return _ftype_match(text)[0]
+
+
+# Questions with several parts (WP5): "Why is it locked, and what happened to the last guest?"
+_WH = r"(?:why|how|what|who|whom|whose|where|when|which)"
+_AUX = r"(?:do|does|did|is|are|was|were|can|could|will|would|have|has|should)"
+_SPLIT = re.compile(
+    r"\?\s*|[,;]\s*(?:and\s+|or\s+|but\s+|also\s+)?(?=" + _WH + r"\b|" + _AUX + r"\s+(?:you|i|we|they|he|she|it|there)\b)"
+    r"|\s+(?:and|or|but)\s+(?=" + _WH + r"\b|" + _AUX + r"\s+(?:you|i|we|they|he|she|it|there)\b)", re.I)
+_ASKS = re.compile(r"^(?:" + _WH + r"|" + _AUX + r"|tell me|explain)\b", re.I)
+
+
+def question_parts(text):
+    """The separate questions in one message, at most PARTS, each {text, kind, topic}; [] for a single question."""
+    raw = (text or "").strip()
+    if "?" not in raw and not _ASKS.match(raw):
+        return []
+    pieces, start = [], 0
+    for m in _SPLIT.finditer(raw):
+        piece = raw[start:m.start()].strip(" ,;")
+        asked = m.group(0).strip().startswith("?")
+        pieces.append((piece, asked))
+        start = m.end()
+    tail = raw[start:].strip(" ,;")
+    if tail:
+        pieces.append((tail, tail.endswith("?")))
+    parts = []
+    for piece, asked in pieces:
+        piece = re.sub(r"^(?:and|or|but|also|so)\s+", "", piece, flags=re.I).strip(" ?")
+        if len(re.findall(r"[A-Za-z']+", piece)) < 2 or not (asked or _ASKS.match(piece)):
+            continue
+        topics = topics_for(piece) - {"questions"}
+        parts.append({"text": piece, "kind": kind_of(piece), "topic": _main_topic(topics) if topics else None})
+    # The same question asked twice ("Was anyone here before me? Another guest?") is one question.
+    keys = {(p["kind"], p["topic"]) for p in parts}
+    if len(keys) == 1 and parts and parts[0]["topic"] and min(len(p["text"].split()) for p in parts) <= 3:
+        return []
+    return parts[:PARTS] if len(parts) >= 2 else []
+
+
+RETURN_CUE = re.compile(r"\b(back to|going back to|earlier you (said|mentioned)|you (said|mentioned) (earlier|before)|"
+                        r"what you said (earlier|before)|as (i|you) (was|were) saying|you were saying|"
+                        r"about that again|that thing (you said )?earlier)\b", re.I)
+
+
+# Her questions and their answers (WP6). A few subjects are matched by meaning; the rest by wording.
+QUESTION_SLOTS = (
+    ("family", r"\b(family|sister|brother|mother|father|parents|siblings|anyone (waiting|missing)|someone waiting|"
+               r"children|wife|husband|anyone at home)\b"),
+    ("work", r"\b(work|job|do for a living|what do you do|profession|trade)\b"),
+    ("origin", r"\b(where (are|were) you from|where('s| is) (your )?home|grew up|come from|your home ?town)\b"),
+    ("name", r"\b(your name|call you)\b"),
+)
+INCOMPLETE = re.compile(r"^(maybe|perhaps|i don'?t know|dunno|not sure|i'?m not sure|hm+|i guess|sort of|kind of|"
+                        r"i'?d rather not|never mind|whatever|i can'?t say|it'?s complicated|who knows)\b", re.I)
+
+
+def her_question(text):
+    """The question her line ends on, or None (a rhetorical question mid-line doesn't count)."""
+    t = (text or "").strip()
+    if not t.rstrip(" .…\"'").endswith("?"):
+        return None
+    sentences = [s for s in re.split(r"(?<=[.!?…])\s+", t) if s.strip()]
+    asks = [s for s in sentences if s.rstrip(" \"'").endswith("?")]
+    return asks[-1].strip() if asks else None
+
+
+def question_slot(question):
+    low = _clean(question)
+    for slot, pattern in QUESTION_SLOTS:
+        if re.search(pattern, low):
+            return slot
+    words = sorted(set(_norm(low)) - D._STOP)
+    return "q:" + " ".join(words)[:80]
+
+
+def answered_questions(state):
+    return [q for q in thread(state)["asked"] if q.get("answer")]
+
+
+def reasks(state, line):
+    """Her line ends on a question they have already answered fully."""
+    q = her_question(line)
+    if not q:
+        return False
+    slot = question_slot(q)
+    for e in answered_questions(state):
+        if not e.get("complete"):
+            continue
+        if (not slot.startswith("q:") and e["slot"] == slot) or similar(q, e["q"]) >= 0.6:
+            return True
+    return False
+
+
+def pending_question(state):
+    """Her question still waiting for an answer: the one her last line ended on. Never changes state."""
+    c = thread(state)
+    last = state.get("last_line") or {}
+    q = her_question(last.get("text")) if last.get("speaker") == "Mira" else None
+    if not q:
+        return None
+    if c["asked"] and c["asked"][-1]["q"] == q[:200] and c["asked"][-1]["turn"] == c["turns"]:
+        return c["asked"][-1]
+    return {"q": q[:200], "slot": question_slot(q), "turn": c["turns"], "answer": None, "complete": None}
+
+
+def _answer_to(state, reading):
+    """The question of hers that the player's message answers, or None. A new question of theirs, a greeting or a
+    change of subject is not an answer: nothing is assumed."""
+    c = thread(state)
+    q = pending_question(state)
+    if not reading or q is None:
+        return None
+    if not c["asked"] or c["asked"][-1] is not q:
+        c["asked"] = (c["asked"] + [q])[-ASKED:]  # her line came from a scene, not from speak: record it now
+    if q.get("answer") or q["turn"] != c["turns"] or not reading.get("text"):
+        return None
+    act = reading["act"]
+    if act == "answer":
+        return q
+    if act in ("statement", "feeling"):
+        slots = {f["slot"].split(":")[0] for f in reading.get("facts", [])}
+        if q["slot"] in slots or q["slot"] == "family" and slots & {"family", "siblings"}:
+            return q
+        own = reading.get("own_topics") or set()
+        if not own or own & topics_for(q["q"]):  # their own new subject is a change of subject, not an answer
+            return q
+    return None
+
+
+# Recall kept to what she knows (WP7).
+ABOUT_PLAYER = (
+    ("work", r"\b(what do i do|what i do for a living|what did i (use to )?do for (a living|work)|my (job|work|"
+             r"profession|occupation))\b"),
+    ("origin", r"\b(where (am|was) i from|where i'?m from|where i (come|came) from|where i grew up|my home ?town)\b"),
+    ("family", r"\b(my (family|sister|brother|siblings|mother|father|parents)|do i have (a|any) (sister|brother|"
+               r"siblings|family))\b"),
+)
+ASKS_HER_MEMORY = re.compile(r"^(what|where|do you (remember|know|recall)|what did i (tell|say)|do i\b|did i (tell|"
+                             r"mention|say))|\b(remember|recall|did i (tell|mention|say)|you know)\b", re.I)
+
+
+def about_player(text):
+    """The slot of a fact about themselves that the player asks her to recall ("What do I do for a living?")."""
+    low = _clean(text)
+    if not ASKS_HER_MEMORY.search(low):
+        return None
+    return next((slot for slot, p in ABOUT_PLAYER if re.search(p, low)), None)
+
+
+def _facts_for(state, slot):
+    def match(f):
+        return f["slot"] in ("work", "work_past") if slot == "work" else \
+            (f["slot"].startswith("family") or f["slot"] == "siblings") if slot == "family" else f["slot"] == slot
+    return [f for f in thread(state)["facts"] if match(f)]
+
+
+def exact_memories(state, reading, limit=4):
+    """The memories that bear on this message, worded exactly as recorded, with how she knows each."""
+    today = state.get("clock", {}).get("day", 0)
+    topics = set(reading.get("topics") or ()) | ({reading["topic"]} if reading.get("topic") else set())
+    topics -= {"questions", "player", "mira"}
+    day = recall.time_scope(reading.get("text") or "", today)
+    items = []
+    if topics or day is not None:
+        events = recall.relevant_events(state, topics, day)
+        if day is None:
+            events = [e for e in events if set(e.get("topics", [])) & topics]
+        items += [EV.describe(e) for e in events[:limit]]
+    if reading.get("about_player"):
+        for f in _facts_for(state, reading["about_player"])[-2:]:
+            items.append(f'They told you{_when(state, f)}: "{f["said"][:120].rstrip(" .")}"')
+    return items[:limit]
+
+
+def continuity_lines(state, reading):
+    """[CONVERSATION] lines for WP3-WP7."""
+    lines = []
+    for r in reading.get("refs", []):
+        if r["entity"]:
+            lines.append(f'By "{r["word"]}" they mean {r["entity"]["name"]}.')
+        elif r["ambiguous"]:
+            lines.append(f'By "{r["word"]}" they could mean {" or ".join(r["candidates"])}. If you can\'t tell which, '
+                         "ask them, briefly.")
+    if reading.get("ftype"):
+        lines.append(FTYPE_GUIDANCE[reading["ftype"]])
+    parts = reading.get("parts") or []
+    if parts:
+        listed = " ".join(f'({i}) "{p["text"][:100]}"' for i, p in enumerate(parts, 1))
+        lines.append(f"They asked {len(parts)} things: {listed}. Answer each of them, briefly, in one reply "
+                     f"(still at most {persona.MAX_WORDS} words).")
+        for i, p in enumerate(parts, 1):
+            guide = kind_guidance(state, {"kind": p["kind"], "act": "question"})
+            if guide and p["kind"] != "ordinary":
+                lines.append(f"For ({i}): {guide}")
+    if reading.get("returning"):
+        lines.append(f"They are coming back to something you talked about earlier: "
+                     f"{reading['returning'].replace('_', ' ')}. Pick it up where you left off.")
+    for q in reading.get("asked_answered", []):
+        lines.append(f'You already asked "{q["q"][:120]}" and they answered "{q["answer"][:120]}". Don\'t ask it '
+                     "again; build on what they said.")
+    if reading.get("asked_partial"):
+        q = reading["asked_partial"]
+        lines.append(f'You asked "{q["q"][:120]}" and they only said "{q["answer"][:80]}". You may come back to it '
+                     "once, gently, if it fits.")
+    if reading.get("unanswered"):
+        lines.append(f'You had asked "{reading["unanswered"][:120]}", but they didn\'t answer it. Don\'t assume an '
+                     "answer.")
+    wants_memory = reading.get("recall") or reading.get("about_player")
+    if wants_memory or reading.get("ftype") in ("event", "when", "who") or reading.get("returning"):
+        items = exact_memories(state, reading)
+        if items:
+            lines.append("What you actually remember about this, exactly as it is: " + " | ".join(items) + ". "
+                         "Bring up only these, as certain as each is marked; add no gestures, feelings, words, "
+                         "weather or places they don't mention, and keep a suspicion a guess.")
+        elif reading.get("about_player"):
+            lines.append("They have never told you this. Say so; don't guess.")
+        elif wants_memory:
+            lines.append("You have no memory of this. Say you don't remember rather than inventing one.")
+    return lines
+
+
+def _topic_lines(state, topic):
+    """Scripted lines on a subject, behind the same gates as before."""
+    if topic == "guest":
+        level = _guest_level(state)
+        return FOLLOWUP_GATED["guest"][1] if level == "told" else KIND_LINES[f"guest_{level}"]
+    gated = FOLLOWUP_GATED.get(topic)
+    if gated and "last_guest" in {x["id"] for x in persona.revealed_secrets(state["rel"], E.secret_trust_shift(state))}:
+        return gated[1]
+    return FOLLOWUP_LINES.get(topic) or []
+
+
+def _part_lines(state, part):
+    kind = part["kind"]
+    if kind == "guest":
+        return _topic_lines(state, "guest")
+    if kind in KIND_KEYS:
+        return KIND_LINES[kind]
+    return _topic_lines(state, part["topic"]) if part["topic"] else []
+
+
+def _first_sentence(line):
+    return re.split(r"(?<=[.!?…])\s+", line.strip())[0]
+
+
+def _join(a, b, cap=60):
+    for x, y in ((a, b), (_first_sentence(a), b), (_first_sentence(a), _first_sentence(b))):
+        line = f"{x} {y}"
+        if len(line.split()) <= cap:
+            return line
+    return f"{_first_sentence(a)} {_first_sentence(b)}"
+
+
+def _multi_pieces(state, reading):
+    """The scripted answers to each part, two at most, skipping a part that asks the same thing again
+    ("Was anyone here before me? Another guest?" is one question asked twice)."""
+    pieces, pools = [], []
+    for p in reading.get("parts", []):
+        opts = _part_lines(state, p)
+        if opts and opts not in pools:
+            pools.append(opts)
+            pieces.append([l for l in opts if not is_repeat(state, l)] or opts)
+        if len(pieces) == 2:
+            break
+    return pieces
+
+
+def multi_lines(state, reading):
+    """Offline answer to two parts of a multi-part question, each at its own disclosure level."""
+    pieces = _multi_pieces(state, reading)
+    if not pieces:
+        return None
+    if len(pieces) == 1:
+        pieces.append(["As for the rest, let me think on it, darling.", "The rest can wait. Ask me again."])
+    return [_join(a, b) for a in pieces[0][:2] for b in pieces[1][:2]]
+
+
+def known_lines(state, reading):
+    """Offline: what the player told her about themselves, in their own terms, or that they never did."""
+    facts = _facts_for(state, reading["about_player"])
+    if not facts:
+        return ["You haven't told me that yet, darling. I'd like to know.", "You never said. Tell me now?"]
+    new = facts[-1]
+    clash = next((old for old in reversed(facts[:-1]) if D.facts_conflict(new, old)), None)
+    if clash:
+        return [f"First you told me {_as_said(clash)}, and then that {_as_said(new)[4:]}. Which should I believe?"]
+    said = _as_said(new)
+    return [f"You told me {said}. Did you think I'd forget, darling?",
+            f"You said {said}. I remember everything you tell me."]
+
+
+def person_lines(state, reading):
+    """Offline: someone in the player's life. She knows only what they told her about them."""
+    ent = next(r["entity"] for r in reading["refs"] if r["entity"] and r["entity"]["id"].startswith("player_"))
+    rel = ent["id"][len("player_"):]
+    told = [f for f in thread(state)["facts"] if f["slot"] == f"family:{rel}" and not f["negated"]]
+    if told:
+        return [f"You'd know better than I would, darling. All you've told me is that {_as_said(told[-1])}.",
+                f"I only know what you tell me, and you've told me that {_as_said(told[-1])}. Tell me more?"]
+    return ["I don't know anything about them, darling, except what you tell me.",
+            "How would I know? You've told me so little about them."]
+
+
+def which_lines(reading):
+    names = next((r["candidates"] for r in reading.get("refs", []) if r["ambiguous"]), [])
+    things = [n for n in names if not n.startswith(("the man", "the guest", "your ", "their "))]
+    if len(things) == len(names) >= 2:
+        return [f"Which do you mean, darling: {' or '.join(names)}?", f"{names[0][0].upper() + names[0][1:]}, or "
+                f"{names[1]}? Be clearer, darling."]
+    return ["Who do you mean, darling? Say it properly.", "Hm? Which one are you asking about?"]
+
+
+def remember_exchange(state, reading, mira_text):
+    """after_line's WP3-WP6 part: mentions, the topic stack, her questions and their answers."""
+    c = thread(state)
+    turn = c["turns"]
+    # Answer first: it belongs to the question asked on the previous exchange.
+    q = _answer_to(state, reading) if reading else None
+    if q is not None:
+        text = reading["text"].strip()
+        wh = bool(re.match(r"^\W*(?:\w+,\s*)?" + _WH + r"\b", q["q"], re.I))
+        partial = bool(INCOMPLETE.match(text)) or (wh and len(_norm(text)) <= 2 and bool(YES_NO.match(text)))
+        q.update(answer=text[:160], complete=not partial)
+    turn += 1  # the number this exchange gets (after_line counts it next)
+    new = []
+    if reading and reading.get("text"):
+        new += [dict(e, who="player", turn=turn) for e in entities_in(reading["text"], "player")]
+    new += [dict(e, who="mira", turn=turn, src=(mira_text or "")[:60]) for e in entities_in(mira_text, "mira")]
+    for m in new:
+        m.pop("pos", None)
+        c["mentions"] = [x for x in c["mentions"] if not (x["id"] == m["id"] and x["who"] == m["who"])] + [m]
+    c["mentions"] = c["mentions"][-MENTIONS:]
+    topic = reading.get("topic") if reading else None
+    if topic:
+        c["stack"] = [s for s in c["stack"] if s["topic"] != topic] + [{"topic": topic, "turn": turn}]
+    c["stack"] = [s for s in c["stack"] if turn - s["turn"] <= STACK_LIFE][-STACK:]
+    asked = her_question(mira_text)
+    if asked:
+        c["asked"] = (c["asked"] + [{"q": asked[:200], "slot": question_slot(asked), "turn": turn, "answer": None,
+                                     "complete": None}])[-ASKED:]
+
+
 def after_line(state, reading, mira_text):
     """Remember the exchange: the open topic, her line, and what she has said about the topic."""
     c = thread(state)
+    remember_exchange(state, reading, mira_text)
     c["turns"] += 1
     topic = reading.get("topic") if reading else None
     her_topics = topics_for(mira_text)
@@ -372,6 +1016,9 @@ FOLLOWUP_GATED = {
     "outside": (None, ["The last time the gate stood open, someone walked out into the snow and I lost him. "
                      "I won't lose anyone that way again."]),
 }
+# How she names a subject they come back to (none for guarded subjects).
+RETURN_NAMES = {"garden": "my garden", "locks": "the locks", "outside": "the world outside", "mansion": "the house",
+                "sleep": "your sleep", "seven_days": "our seven days", "mira": "me", "player": "you"}
 # When she has already said everything she has on a subject.
 EXHAUSTED = ["I've told you all I'm going to about that, darling. Ask me something else.",
              "Mm. You keep pulling at that thread. Some threads are better left alone."]
@@ -425,16 +1072,29 @@ def fallback_key(state, reading, key, plain=False):
         return "convo_key"  # "give me the key to the gate" asks for the key: answer that, not a line about leaving
     if key not in ("curious", "neutral", "small_talk", "honest", "kind"):
         return None
+    parts = reading.get("parts") or []
+    if parts and not any(p["kind"] == "meta" for p in parts) and \
+            (len(_multi_pieces(state, reading)) >= 2 or len({(p["kind"], p["topic"]) for p in parts}) >= 2):
+        return "convo_multi"  # Phase 4.2.2: answer two parts, each at its own level
     if kind in KIND_KEYS and not (kind == "guest" and reading["recall"]):
         return f"convo_guest_{_guest_level(state)}" if kind == "guest" else f"convo_{kind}"
     if reading.get("conflict"):
         return "convo_conflict"  # Phase 4.2.1: they just contradicted something they told her
+    if any(r["ambiguous"] for r in reading.get("refs", [])) and not reading.get("own_topics"):
+        return "convo_which"
     if reading["ambiguous"]:
         return "convo_clarify"
+    if reading.get("about_player"):
+        return "convo_known"
+    if reading["act"] == "question" and any(r["entity"] and r["entity"]["id"].startswith("player_")
+                                            for r in reading.get("refs", [])):
+        return "convo_their_person"  # "Is she older than you?" about their sister: only what they told her
     if reading["recall"]:
         return "convo_recall"
-    if reading["followup"] and reading["topic"] in FOLLOWUP_LINES:
+    if (reading["followup"] or reading.get("returning")) and reading["topic"] in FOLLOWUP_LINES:
         return f"convo_follow_{reading['topic']}"
+    if reading["followup"] and reading.get("ftype"):
+        return f"convo_ftype_{reading['ftype']}"
     if reading["act"] == "answer" or reading["yesno"]:
         return "convo_answer"
     if reading["act"] == "joke":
@@ -485,6 +1145,17 @@ def fallback_lines(state, line_key, reading, player_text=""):
         return None
     if line_key == "convo_clarify":
         return CLARIFY
+    if line_key == "convo_which":
+        return which_lines(reading)
+    if line_key == "convo_multi":
+        return multi_lines(state, reading)
+    if line_key == "convo_known":
+        return known_lines(state, reading)
+    if line_key == "convo_their_person":
+        return person_lines(state, reading)
+    if line_key.startswith("convo_ftype_"):
+        lines = FTYPE_LINES.get(line_key[len("convo_ftype_"):], [])
+        return [l for l in lines if not is_repeat(state, l)] or EXHAUSTED
     if line_key == "convo_recall":
         today = state.get("clock", {}).get("day", 0)
         day = recall.time_scope(player_text, today)
@@ -518,7 +1189,18 @@ def fallback_lines(state, line_key, reading, player_text=""):
     if gated and "last_guest" in {x["id"] for x in persona.revealed_secrets(state["rel"], E.secret_trust_shift(state))}:
         return gated[1]  # only once the relationship has earned the secret (same rule as the model's prompt)
     lines = FOLLOWUP_LINES.get(topic)
-    if lines and all(is_repeat(state, l) for l in lines):
+    # Phase 4.2.2: "Really?" / "When?" / "Who?" get a line of that kind first; "Why?" / "Go on" / "What happened?"
+    # the subject's own lines first. Either way a line not said recently, so several follow-ups don't repeat.
+    ftype = reading.get("ftype") if reading else None
+    typed = FTYPE_LINES.get(ftype, [])
+    order = (typed, lines or []) if ftype in ("doubt", "when", "who") else (lines or [], typed)
+    for group in order:
+        fresh = [l for l in group if not is_repeat(state, l)]
+        if fresh:
+            if reading and reading.get("returning") and group is lines and topic in RETURN_NAMES:
+                return [f"Back to {RETURN_NAMES[topic]}, then? {l}" for l in fresh]
+            return fresh
+    if lines or typed:
         return EXHAUSTED
     return lines
 

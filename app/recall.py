@@ -147,7 +147,8 @@ def mind_block(state, player_text=None, intent=None):
     chosen = relevant_events(state, topics, time_scope(player_text, state.get("clock", {}).get("day", 0)))
     lines = [EV.describe(e) for e in chosen] + patterns(state)
     out = "ON YOUR MIND (only these memories are relevant now; be exactly as certain as each one is marked, "
-    out += "and never claim to have seen what you only suspect):\n"
+    out += "and never claim to have seen what you only suspect; when you bring one up, keep to what it says and add no "
+    out += "gestures, feelings, words or surroundings it doesn't mention):\n"
     out += ("\n".join(f"- {l}" for l in lines) if lines else "- Nothing in particular.") + "\n"
     out += f"YOUR MOOD (never name it outright, let it colour your words): {emotion.tone(state)}"
     return out
